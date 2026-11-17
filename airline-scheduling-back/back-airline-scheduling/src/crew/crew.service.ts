@@ -1,6 +1,7 @@
 import {
   ConflictException,
   Injectable,
+  Logger,
   Optional,
   NotFoundException,
 } from '@nestjs/common';
@@ -15,9 +16,12 @@ import { CreateCrewAssignmentDto } from './dto/create-crew-assignment.dto';
 import { UpdateCrewAssignmentDto } from './dto/update-crew-assignment.dto';
 import { CrewAssignment } from './entities/crew-assignment.entity';
 import { CrewEmailNotificationService } from './crew-email-notification.service';
+import { CrewNotificationGateway } from './crew-notification.gateway';
 
 @Injectable()
 export class CrewService {
+  private readonly logger = new Logger(CrewService.name);
+
   constructor(
     @InjectRepository(CrewAssignment)
     private readonly assignmentRepository: Repository<CrewAssignment>,
@@ -26,6 +30,7 @@ export class CrewService {
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
     private readonly crewEmailNotificationService: CrewEmailNotificationService,
+    private readonly realtimeNotificationGateway: CrewNotificationGateway,
     @Optional()
     private readonly networkConfigurationService?: NetworkConfigurationService,
   ) {}
@@ -87,6 +92,62 @@ export class CrewService {
       where: { refUser },
       relations: ['flight'],
     });
+  }
+
+  async notifyFlightStatusChange(
+    flight: Flight,
+    status: FlightStatus.CANCELLED | FlightStatus.SUSPENDED,
+    reason: string,
+  ): Promise<{ recipients: number; notified: number; failed: number }> {
+    const assignments = await this.assignmentRepository.find({
+      where: { refFlight: flight.refFlight },
+      relations: ['flight', 'user'],
+    });
+
+    const deliveryResults = await Promise.all(
+      assignments.map(async (assignment) => {
+        const [email, realtime] = await Promise.allSettled([
+          this.crewEmailNotificationService.sendFlightStatusUpdate(
+            assignment,
+            status,
+            reason,
+          ),
+          this.realtimeNotificationGateway.emitFlightStatusUpdate(
+            assignment,
+            status,
+            reason,
+          ),
+        ]);
+
+        const notified =
+          (email.status === 'fulfilled' && email.value.sent) ||
+          (realtime.status === 'fulfilled' && realtime.value);
+
+        if (!notified) {
+          const errors = [
+            email.status === 'rejected'
+              ? String(email.reason)
+              : email.value.error,
+            realtime.status === 'rejected'
+              ? String(realtime.reason)
+              : undefined,
+          ].filter(Boolean);
+          this.logger.warn(
+            `Aucun canal de notification n'a abouti pour ${assignment.user.email} ` +
+              `(vol ${flight.flightNumber})${errors.length ? ` : ${errors.join('; ')}` : '.'}`,
+          );
+        }
+
+        return notified;
+      }),
+    );
+
+    const notified = deliveryResults.filter(Boolean).length;
+    return {
+      recipients: assignments.length,
+      notified,
+      failed: assignments.length - notified,
+    };
   }
 
   async update(id: string, dto: UpdateCrewAssignmentDto): Promise<CrewAssignment> {
@@ -152,8 +213,13 @@ export class CrewService {
   private async getFlight(id: string): Promise<Flight> {
     const flight = await this.flightRepository.findOne({ where: { refFlight: id } });
     if (!flight) throw new NotFoundException(`Vol "${id}" introuvable.`);
-    if (flight.flightStatus === FlightStatus.CANCELLED) {
-      throw new ConflictException('Impossible d’affecter un équipage à un flight annulé.');
+    if (
+      flight.flightStatus === FlightStatus.CANCELLED ||
+      flight.flightStatus === FlightStatus.SUSPENDED
+    ) {
+      throw new ConflictException(
+        'Impossible d’affecter un équipage à un vol annulé ou suspendu.',
+      );
     }
     return flight;
   }
@@ -184,7 +250,12 @@ export class CrewService {
       .createQueryBuilder('assignment')
       .innerJoinAndSelect('assignment.flight', 'flight')
       .where('assignment.refUser = :refUser', { refUser })
-      .andWhere('flight.flightStatus != :cancelled', { cancelled: FlightStatus.CANCELLED });
+      .andWhere('flight.flightStatus NOT IN (:...nonOperationalStatuses)', {
+        nonOperationalStatuses: [
+          FlightStatus.CANCELLED,
+          FlightStatus.SUSPENDED,
+        ],
+      });
 
     if (excludeAssignmentId) {
       qb.andWhere('assignment.refCrewAssign != :excludeAssignmentId', { excludeAssignmentId });

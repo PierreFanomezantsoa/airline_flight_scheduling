@@ -13,6 +13,7 @@ export interface Flight {
   localArrival?: string | null;
   durationMinutes?: number | null;
   flightStatus: string;
+  statusReason?: string | null;
   aircraft?: string | null;
   aircraftModel?: string | null;
   weatherSeverity?: number | null;

@@ -16,6 +16,7 @@ import type { Aircraft } from '../fleet/entities/aircraft.entity';
 import { AircraftAvailabilityQueryDto } from '../scheduling/dto/aircraft-availability-query.dto';
 import type { ScheduleValidationResult } from '../scheduling/interfaces/scheduling.interfaces';
 import { CreateFlightDto } from './dto/create-flight.dto';
+import { ChangeFlightStatusDto } from './dto/change-flight-status.dto';
 import { UpdateFlightDto } from './dto/update-flight.dto';
 import type { Flight } from './entities/flight.entity';
 import type { CompletedFlightsSyncResult } from './interfaces/completed-flights-sync-result.interface';
@@ -93,6 +94,16 @@ export class FlightsController {
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<Flight> {
     return this.flightsService.complete(id);
+  }
+
+  @Patch(':id/status')
+  @AuthenticatedRoles(UserRole.PLANIFICATEUR, UserRole.REGULATOR)
+  @HttpCode(HttpStatus.OK)
+  changeStatus(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ChangeFlightStatusDto,
+  ) {
+    return this.flightsService.changeStatus(id, dto);
   }
 
   @Get(':id')

@@ -317,8 +317,11 @@ export class MaintenanceService {
     const flightConflict = await this.flightRepository
       .createQueryBuilder('flight')
       .where('flight.refAircraft = :refAircraft', { refAircraft })
-      .andWhere('flight.flightStatus != :cancelled', {
-        cancelled: FlightStatus.CANCELLED,
+      .andWhere('flight.flightStatus NOT IN (:...nonOperationalStatuses)', {
+        nonOperationalStatuses: [
+          FlightStatus.CANCELLED,
+          FlightStatus.SUSPENDED,
+        ],
       })
       .andWhere('flight.departureTime < :end', { end })
       .andWhere('flight.arrivalTime > :start', { start })
@@ -611,8 +614,11 @@ export class MaintenanceService {
     const flight = await this.flightRepository
       .createQueryBuilder('flight')
       .where('flight.refAircraft = :refAircraft', { refAircraft })
-      .andWhere('flight.flightStatus != :cancelled', {
-        cancelled: FlightStatus.CANCELLED,
+      .andWhere('flight.flightStatus NOT IN (:...nonOperationalStatuses)', {
+        nonOperationalStatuses: [
+          FlightStatus.CANCELLED,
+          FlightStatus.SUSPENDED,
+        ],
       })
       .andWhere('flight.departureTime < :end', { end })
       .andWhere('flight.arrivalTime > :start', { start })

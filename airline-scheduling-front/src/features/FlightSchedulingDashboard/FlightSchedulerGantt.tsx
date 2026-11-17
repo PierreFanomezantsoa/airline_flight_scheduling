@@ -5,7 +5,7 @@ import type { FC } from 'react';
 import { scaleUtc } from 'd3';
 import { CalendarDays, ChevronLeft, ChevronRight, Clock3, Plane, X } from 'lucide-react';
 
-export type FlightStatus = 'Planifié' | 'En Vol' | 'Retardé' | 'Annulé' | 'Effectué';
+export type FlightStatus = 'Planifié' | 'En Vol' | 'Retardé' | 'Annulé' | 'Suspendu' | 'Effectué';
 export interface GanttRow {
   refAircraft: string;
   aircraftRegistration: string;
@@ -30,6 +30,7 @@ export interface GanttItem {
   durationMinutes?: number | null;
   label?: string | null;
   flightStatus?: string | null;
+  statusReason?: string | null;
   shiftMinutes?: number;
   weatherSeverity?: number | null;
 }
@@ -59,12 +60,15 @@ interface FlightSchedulerGanttProps {
   selectedStatus: string;
   isPreview: boolean;
   assignmentLookup: Map<string, AutoScheduleAssignment>;
+  canManageSchedule: boolean;
+  onChangeFlightStatus: (refFlight: string, status: 'Cancelled' | 'Suspended') => void;
 }
 const PALETTE: Record<FlightStatus, { fill: string; stroke: string; text: string }> = {
   'Planifié': { fill: '#DBEAFE', stroke: '#2563EB', text: '#1D4ED8' },
   'En Vol': { fill: '#BFDBFE', stroke: '#1D4ED8', text: '#1E40AF' },
   'Retardé': { fill: '#FEF3C7', stroke: '#D97706', text: '#92400E' },
   'Annulé': { fill: '#FFE4E6', stroke: '#E11D48', text: '#9F1239' },
+  'Suspendu': { fill: '#F3E8FF', stroke: '#9333EA', text: '#6B21A8' },
   'Effectué': { fill: '#E2E8F0', stroke: '#64748B', text: '#334155' },
 };
 const DAY = 86_400_000;
@@ -79,6 +83,7 @@ function normalizeStatus(input?: string | null): FlightStatus {
   if (['IN FLIGHT', 'EN VOL'].includes(status)) return 'En Vol';
   if (['DELAYED', 'RETARDE', 'SHIFTED'].includes(status)) return 'Retardé';
   if (['CANCELLED', 'CANCELED', 'ANNULE'].includes(status)) return 'Annulé';
+  if (['SUSPENDED', 'SUSPENDU', 'SUSPENDUE'].includes(status)) return 'Suspendu';
   if (['COMPLETED', 'DONE', 'LANDED', 'EFFECTUE'].includes(status)) return 'Effectué';
   return 'Planifié';
 }
@@ -101,7 +106,15 @@ function isUUID(value: string) { return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0
 type PositionedItem = { item: GanttItem; start: number; end: number; lane: number; status: FlightStatus };
 type PositionedRow = { row: GanttRow; flights: PositionedItem[]; laneCount: number; top: number; height: number };
 
-const FlightSchedulerGantt: FC<FlightSchedulerGanttProps> = ({ schedule, searchTerm, selectedStatus, isPreview, assignmentLookup }) => {
+const FlightSchedulerGantt: FC<FlightSchedulerGanttProps> = ({
+  schedule,
+  searchTerm,
+  selectedStatus,
+  isPreview,
+  assignmentLookup,
+  canManageSchedule,
+  onChangeFlightStatus,
+}) => {
   const wrapperRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(900);
   const [rangeMode, setRangeMode] = useState<'all' | 'day' | 'week'>('week');
@@ -333,7 +346,30 @@ const FlightSchedulerGantt: FC<FlightSchedulerGanttProps> = ({ schedule, searchT
           <p className="text-slate-700"><Clock3 className="mr-1 inline h-3.5 w-3.5"/>Départ : {formatLocal(focused.localStart ?? assignmentLookup.get(focused.refFlight)?.localDeparture, parse(focused.start))}</p>
           <p className="text-slate-700">Arrivée : {formatLocal(focused.localEnd ?? assignmentLookup.get(focused.refFlight)?.localArrival, parse(focused.end))}</p>
           <p className="text-slate-600">Statut : {normalizeStatus(focused.flightStatus)} · {(focused.durationMinutes ?? Math.round((parse(focused.end) - parse(focused.start)) / 60000))} min</p>
+          {focused.statusReason && <p className="text-slate-600">Motif : {focused.statusReason}</p>}
         </div>
+        {!isPreview && canManageSchedule && (
+          <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+            {['Planifié', 'Retardé'].includes(normalizeStatus(focused.flightStatus)) && (
+              <button
+                type="button"
+                onClick={() => onChangeFlightStatus(focused.refFlight, 'Suspended')}
+                className="inline-flex h-9 items-center justify-center rounded-lg border border-violet-200 bg-white px-3 text-xs font-semibold text-violet-800 transition hover:bg-violet-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-600"
+              >
+                Suspendre
+              </button>
+            )}
+            {['Planifié', 'Retardé', 'Suspendu'].includes(normalizeStatus(focused.flightStatus)) && (
+              <button
+                type="button"
+                onClick={() => onChangeFlightStatus(focused.refFlight, 'Cancelled')}
+                className="inline-flex h-9 items-center justify-center rounded-lg border border-rose-200 bg-white px-3 text-xs font-semibold text-rose-700 transition hover:bg-rose-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600"
+              >
+                Annuler le vol
+              </button>
+            )}
+          </div>
+        )}
         <button type="button" onClick={() => setSelected(null)} aria-label="Fermer les détails" className="rounded-md p-1.5 text-blue-800 hover:bg-blue-100"><X className="h-4 w-4"/></button>
       </div>}
     </section>

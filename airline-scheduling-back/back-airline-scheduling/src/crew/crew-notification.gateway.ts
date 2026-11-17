@@ -9,6 +9,7 @@ import {
 import { createHmac, timingSafeEqual } from 'crypto';
 import { Namespace, Socket } from 'socket.io';
 import { SessionUser } from '../auth/interfaces/session-user.interface';
+import { FlightStatus } from '../common/enums/airline.enums';
 import { CrewAssignment } from './entities/crew-assignment.entity';
 import { getCrewRoleLabel } from './utils/crew-role-label.util';
 
@@ -115,6 +116,40 @@ export class CrewNotificationGateway
       `Alerte temps réel envoyée à ${assignment.refUser} pour le vol ` +
         `${flight.flightNumber} (T-${thresholdHours} h).`,
     );
+    return true;
+  }
+
+  async emitFlightStatusUpdate(
+    assignment: CrewAssignment,
+    status: FlightStatus.CANCELLED | FlightStatus.SUSPENDED,
+    reason: string,
+  ): Promise<boolean> {
+    const room = this.userRoom(assignment.refUser);
+    const sockets = await this.server.in(room).fetchSockets();
+    if (sockets.length === 0) return false;
+
+    const flight = assignment.flight;
+    const statusLabel =
+      status === FlightStatus.CANCELLED ? 'annulé' : 'suspendu';
+    const emittedAt = new Date().toISOString();
+
+    this.server.to(room).emit('crew:flight-status-update', {
+      type: 'CREW_FLIGHT_STATUS_UPDATE',
+      id: `${assignment.refCrewAssign}-${status}-${emittedAt}`,
+      refCrewAssign: assignment.refCrewAssign,
+      refFlight: assignment.refFlight,
+      flightNumber: flight.flightNumber,
+      status,
+      reason,
+      crewRole: getCrewRoleLabel(String(assignment.crewRole)),
+      depAirportCode: flight.depAirportCode,
+      arrAirportCode: flight.arrAirportCode,
+      departureTime: flight.departureTime.toISOString(),
+      arrivalTime: flight.arrivalTime.toISOString(),
+      message: `Le vol ${flight.flightNumber} a été ${statusLabel}. Motif : ${reason}`,
+      emittedAt,
+    });
+
     return true;
   }
 

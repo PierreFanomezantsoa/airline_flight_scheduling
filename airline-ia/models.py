@@ -42,6 +42,7 @@ class Flight(db.Model):
     departureTime = db.Column(db.DateTime(timezone=True), nullable=False)
     arrivalTime = db.Column(db.DateTime(timezone=True), nullable=False)
     flightStatus = db.Column('flight_status', db.String(50), default='Scheduled')
+    statusReason = db.Column('status_reason', db.Text, nullable=True)
     
     refAircraft = db.Column(
         'ref_aircraft',

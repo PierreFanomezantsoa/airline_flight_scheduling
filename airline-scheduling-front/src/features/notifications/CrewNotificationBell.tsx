@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Bell,
   CheckCheck,
@@ -8,6 +9,7 @@ import {
   UserRound,
   Wifi,
   WifiOff,
+  X,
 } from 'lucide-react';
 import { io, type Socket } from 'socket.io-client';
 import { getAuthSession } from '../Api/apiService';
@@ -18,8 +20,12 @@ type CrewNotificationBellProps = {
 
 type CrewReminderPayload = {
   id?: string;
+  type?: string;
   message?: string;
   flightNumber?: string;
+  refFlight?: string;
+  status?: string;
+  reason?: string;
   thresholdHours?: number;
   crewRole?: string;
   reportTime?: string;
@@ -27,6 +33,7 @@ type CrewReminderPayload = {
   arrivalTime?: string;
   remainingMinutes?: number;
   createdAt?: string;
+  emittedAt?: string;
   flight?: {
     flightNumber?: string;
     departureTime?: string;
@@ -40,6 +47,8 @@ type CrewNotification = {
   message: string;
   flightNumber: string;
   thresholdHours?: number;
+  status?: string;
+  reason?: string;
   crewRole?: string;
   reportTime?: string;
   departureTime?: string;
@@ -223,6 +232,7 @@ function formatRemainingTime(
 function createNotification(
   payload: CrewReminderPayload,
 ): CrewNotification {
+  const isStatusUpdate = payload.type === 'CREW_FLIGHT_STATUS_UPDATE';
   const flightNumber =
     payload.flightNumber ??
     payload.flight?.flightNumber ??
@@ -241,29 +251,40 @@ function createNotification(
       ? ` dans moins de ${payload.thresholdHours} h`
       : '';
 
-  const fallbackMessage =
-    `Votre prise de service pour le vol ` +
-    `${flightNumber} approche${thresholdText}.`;
+  const statusLabel =
+    payload.status === 'Suspended' ? 'suspendu' : 'annulé';
+  const fallbackMessage = isStatusUpdate
+    ? `Le vol ${flightNumber} a été ${statusLabel}. Motif : ${payload.reason ?? 'non précisé'}.`
+    : `Votre prise de service pour le vol ${flightNumber} approche${thresholdText}.`;
 
   const id =
     payload.id ??
     [
+      isStatusUpdate ? 'status' : 'reminder',
+      payload.refFlight ?? '',
       flightNumber,
-      payload.thresholdHours ?? 'rappel',
+      payload.status ?? payload.thresholdHours ?? 'rappel',
       departureTime ??
+        payload.emittedAt ??
         payload.createdAt ??
         'inconnu',
     ].join('-');
 
   return {
     id,
-    title: 'Rappel de prise de service',
+    title: isStatusUpdate
+      ? payload.status === 'Suspended'
+        ? 'Vol suspendu'
+        : 'Vol annulé'
+      : 'Rappel de prise de service',
     message:
       payload.message?.trim() ||
       fallbackMessage,
     flightNumber,
     thresholdHours:
       payload.thresholdHours,
+    status: isStatusUpdate ? payload.status : undefined,
+    reason: payload.reason,
     crewRole: translateCrewRole(
       payload.crewRole,
     ),
@@ -319,9 +340,6 @@ function loadNotifications(
 export default function CrewNotificationBell({
   userRef,
 }: CrewNotificationBellProps) {
-  const containerRef =
-    useRef<HTMLDivElement>(null);
-
   const socketRef =
     useRef<Socket | null>(null);
 
@@ -412,38 +430,18 @@ export default function CrewNotificationBell({
       },
     );
 
-    socket.on(
-      'crew:departure-reminder',
-      (
-        payload: CrewReminderPayload,
-      ) => {
-        const notification =
-          createNotification(payload);
+    const addNotification = (payload: CrewReminderPayload) => {
+      const notification = createNotification(payload);
+      setNotifications((current) => {
+        if (current.some((item) => item.id === notification.id)) {
+          return current;
+        }
+        return [notification, ...current].slice(0, MAX_NOTIFICATIONS);
+      });
+    };
 
-        setNotifications(
-          (current) => {
-            const alreadyExists =
-              current.some(
-                (item) =>
-                  item.id ===
-                  notification.id,
-              );
-
-            if (alreadyExists) {
-              return current;
-            }
-
-            return [
-              notification,
-              ...current,
-            ].slice(
-              0,
-              MAX_NOTIFICATIONS,
-            );
-          },
-        );
-      },
-    );
+    socket.on('crew:departure-reminder', addNotification);
+    socket.on('crew:flight-status-update', addNotification);
 
     return () => {
       socket.removeAllListeners();
@@ -453,19 +451,9 @@ export default function CrewNotificationBell({
   }, [userRef]);
 
   useEffect(() => {
-    const handleOutsideClick = (
-      event: MouseEvent,
-    ) => {
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(
-          event.target as Node,
-        )
-      ) {
-        setIsOpen(false);
-      }
-    };
-
+    if (!isOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const handleEscape = (
       event: KeyboardEvent,
     ) => {
@@ -473,29 +461,19 @@ export default function CrewNotificationBell({
         setIsOpen(false);
       }
     };
-
-    document.addEventListener(
-      'mousedown',
-      handleOutsideClick,
-    );
-
     document.addEventListener(
       'keydown',
       handleEscape,
     );
 
     return () => {
-      document.removeEventListener(
-        'mousedown',
-        handleOutsideClick,
-      );
-
+      document.body.style.overflow = previousOverflow;
       document.removeEventListener(
         'keydown',
         handleEscape,
       );
     };
-  }, []);
+  }, [isOpen]);
 
   const markAllAsRead = () => {
     setNotifications(
@@ -531,10 +509,7 @@ export default function CrewNotificationBell({
   };
 
   return (
-    <div
-      ref={containerRef}
-      className="relative"
-    >
+    <div className="relative">
       <button
         type="button"
         onClick={() =>
@@ -589,57 +564,77 @@ export default function CrewNotificationBell({
           : ''}
       </span>
 
-      {isOpen && (
-        <section
-          role="dialog"
-          aria-label="Notifications équipage"
-          className="fixed inset-x-3 top-[4.25rem] z-[70] flex max-h-[calc(100dvh-5rem)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl shadow-slate-900/10 md:absolute md:inset-x-auto md:right-0 md:top-auto md:mt-2 md:w-[380px] md:max-w-[calc(100vw-2rem)]"
-        >
-          <header className="flex items-start justify-between gap-3 border-b border-slate-100 px-4 py-3.5">
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-sm font-bold text-slate-900">
-                  Notifications équipage
-                </h2>
+      {isOpen &&
+        createPortal(
+        <div className="fixed inset-0 z-[90]">
+          <button
+            type="button"
+            aria-label="Fermer les notifications"
+            onClick={() => setIsOpen(false)}
+            className="absolute inset-0 h-full w-full bg-slate-950/30 backdrop-blur-[1px] animate-in fade-in duration-200"
+          />
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="crew-notifications-title"
+            className="absolute inset-y-0 right-0 flex h-[100dvh] w-full max-w-[440px] flex-col overflow-hidden border-l border-slate-200 bg-white shadow-2xl shadow-slate-950/20 animate-in slide-in-from-right duration-300"
+          >
+            <header className="flex items-start justify-between gap-3 border-b border-slate-100 bg-slate-50/70 px-5 py-5">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 id="crew-notifications-title" className="text-base font-bold text-slate-900">
+                    Rappels de vol
+                  </h2>
 
+                  {unreadCount > 0 && (
+                    <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-600 ring-1 ring-rose-100">
+                      {unreadCount} non lue
+                      {unreadCount > 1
+                        ? 's'
+                        : ''}
+                    </span>
+                  )}
+                </div>
+
+                <div className="mt-1 flex items-center gap-1.5 text-[11px] text-slate-500">
+                  {isConnected ? (
+                    <>
+                      <Wifi className="h-3.5 w-3.5 text-emerald-500" />
+                      Service de notifications actif
+                    </>
+                  ) : (
+                    <>
+                      <WifiOff className="h-3.5 w-3.5 text-slate-400" />
+                      Connexion aux notifications en cours
+                    </>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex shrink-0 items-center gap-1">
                 {unreadCount > 0 && (
-                  <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-600 ring-1 ring-rose-100">
-                    {unreadCount} non lue
-                    {unreadCount > 1
-                      ? 's'
-                      : ''}
-                  </span>
+                  <button
+                    type="button"
+                    onClick={markAllAsRead}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-50"
+                  >
+                    <CheckCheck className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">Tout marquer comme lu</span>
+                    <span className="sm:hidden">Tout lire</span>
+                  </button>
                 )}
+                <button
+                  type="button"
+                  onClick={() => setIsOpen(false)}
+                  aria-label="Fermer les notifications"
+                  className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-white hover:text-slate-900"
+                >
+                  <X className="h-4 w-4" />
+                </button>
               </div>
+            </header>
 
-              <div className="mt-1 flex items-center gap-1.5 text-[11px] text-slate-500">
-                {isConnected ? (
-                  <>
-                    <Wifi className="h-3.5 w-3.5 text-emerald-500" />
-                    Service de notifications actif
-                  </>
-                ) : (
-                  <>
-                    <WifiOff className="h-3.5 w-3.5 text-slate-400" />
-                    Connexion aux notifications en cours
-                  </>
-                )}
-              </div>
-            </div>
-
-            {unreadCount > 0 && (
-              <button
-                type="button"
-                onClick={markAllAsRead}
-                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-50"
-              >
-                <CheckCheck className="h-3.5 w-3.5" />
-                Tout marquer comme lu
-              </button>
-            )}
-          </header>
-
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain md:max-h-[440px]">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
             {notifications.length ===
             0 ? (
               <div className="px-6 py-10 text-center">
@@ -719,9 +714,11 @@ export default function CrewNotificationBell({
                             notification.flightNumber
                           }
 
-                          {notification.thresholdHours
-                            ? ` · T−${notification.thresholdHours} h`
-                            : ''}
+                          {notification.status
+                            ? ` · ${notification.status === 'Suspended' ? 'Suspendu' : 'Annulé'}`
+                            : notification.thresholdHours
+                              ? ` · T−${notification.thresholdHours} h`
+                              : ''}
                         </span>
 
                         <span className="mt-1 block text-xs leading-5 text-slate-600">
@@ -830,8 +827,10 @@ export default function CrewNotificationBell({
               </button>
             </footer>
           )}
-        </section>
-      )}
+          </section>
+        </div>,
+        document.body,
+        )}
     </div>
   );
 }

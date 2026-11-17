@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { FlightStatus } from '../common/enums/airline.enums';
 import { CrewAssignment } from './entities/crew-assignment.entity';
 import { getCrewRoleLabel } from './utils/crew-role-label.util';
 
@@ -99,6 +100,42 @@ export class CrewEmailNotificationService {
         )}</li>
       </ul>
       <p>Merci de vérifier votre programme de service et de vous conformer aux consignes opérationnelles applicables.</p>
+      <p><strong>Airline Flight Scheduling</strong></p>
+    `;
+
+    return this.send(assignment.user.email, subject, text, html);
+  }
+
+  async sendFlightStatusUpdate(
+    assignment: CrewAssignment,
+    status: FlightStatus.CANCELLED | FlightStatus.SUSPENDED,
+    reason: string,
+  ): Promise<CrewNotificationResult> {
+    const flight = assignment.flight;
+    const statusLabel =
+      status === FlightStatus.CANCELLED ? 'annulé' : 'suspendu';
+    const subject = `Vol ${flight.flightNumber} ${statusLabel}`;
+    const text = [
+      `Bonjour ${assignment.user.userName},`,
+      '',
+      `Le vol ${flight.flightNumber} auquel vous êtes affecté(e) a été ${statusLabel}.`,
+      `Itinéraire : ${flight.depAirportCode} -> ${flight.arrAirportCode}`,
+      `Départ prévu : ${this.formatUtc(flight.departureTime)}`,
+      `Motif : ${reason}`,
+      '',
+      'Veuillez consulter votre programme de service et les consignes opérationnelles.',
+      '',
+      'Airline Flight Scheduling',
+    ].join('\n');
+    const html = `
+      <p>Bonjour <strong>${this.escapeHtml(assignment.user.userName)}</strong>,</p>
+      <p>Le vol <strong>${this.escapeHtml(flight.flightNumber)}</strong> auquel vous êtes affecté(e) a été <strong>${statusLabel}</strong>.</p>
+      <ul>
+        <li><strong>Itinéraire :</strong> ${this.escapeHtml(flight.depAirportCode)} → ${this.escapeHtml(flight.arrAirportCode)}</li>
+        <li><strong>Départ prévu :</strong> ${this.escapeHtml(this.formatUtc(flight.departureTime))}</li>
+        <li><strong>Motif :</strong> ${this.escapeHtml(reason)}</li>
+      </ul>
+      <p>Veuillez consulter votre programme de service et les consignes opérationnelles.</p>
       <p><strong>Airline Flight Scheduling</strong></p>
     `;
 

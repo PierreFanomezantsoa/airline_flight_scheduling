@@ -61,8 +61,11 @@ export class CrewReminderService
         .innerJoinAndSelect('assignment.user', 'user')
         .where('flight.departureTime > :now', { now })
         .andWhere('flight.departureTime <= :twoHoursFromNow', { twoHoursFromNow })
-        .andWhere('flight.flightStatus != :cancelled', {
-          cancelled: FlightStatus.CANCELLED,
+        .andWhere('flight.flightStatus NOT IN (:...nonOperationalStatuses)', {
+          nonOperationalStatuses: [
+            FlightStatus.CANCELLED,
+            FlightStatus.SUSPENDED,
+          ],
         })
         .andWhere('user.isActive = true')
         .getMany();

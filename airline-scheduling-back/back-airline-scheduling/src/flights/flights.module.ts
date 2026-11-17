@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AirportsModule } from '../airports/airports.module';
+import { CrewModule } from '../crew/crew.module';
 import { FleetModule } from '../fleet/fleet.module';
 import { SchedulingModule } from '../scheduling/scheduling.module';
 import { Flight } from './entities/flight.entity';
@@ -11,6 +12,7 @@ import { FlightsService } from './flights.service';
   imports: [
     TypeOrmModule.forFeature([Flight]),
     AirportsModule,
+    CrewModule,
     FleetModule,
     SchedulingModule,
   ],

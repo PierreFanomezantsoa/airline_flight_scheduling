@@ -60,6 +60,12 @@ TERMINAL_STATUSES = {
     "Cancelled",
     "Annulé",
     "Annule",
+    "Suspended",
+    "Suspendu",
+    "Suspendue",
+    "SUSPENDED",
+    "SUSPENDU",
+    "SUSPENDUE",
     "Effectué",
     "Effectue",
     "Done",
@@ -76,6 +82,15 @@ CANCELLED_STATUSES = {
     "ANNULÉ",
 }
 
+SUSPENDED_STATUSES = {
+    "Suspended",
+    "Suspendu",
+    "Suspendue",
+    "SUSPENDED",
+    "SUSPENDU",
+    "SUSPENDUE",
+}
+
 
 # =============================================================================
 # HELPERS DE VALIDATION
@@ -87,6 +102,11 @@ def _is_terminal_status(status: str | None) -> bool:
 
 def _is_cancelled_status(status: str | None) -> bool:
     return str(status or "").strip() in CANCELLED_STATUSES
+
+
+def _is_non_operational_status(status: str | None) -> bool:
+    value = str(status or "").strip()
+    return value in CANCELLED_STATUSES or value in SUSPENDED_STATUSES
 
 
 def _parse_iso_datetime(raw: str | None, field_name: str = "date") -> datetime:
@@ -425,7 +445,9 @@ def get_flights():
                     "localArrival": local_arr_str,
                     "durationMinutes": duration_minutes,
                     "flight_status": current_status,
+                    "flightStatus": current_status,
                     "status": current_status,
+                    "statusReason": flight.statusReason,
                     "aircraft": (
                         str(flight.refAircraft)
                         if flight.refAircraft
@@ -633,6 +655,7 @@ def get_flights_fast():
                     ),
                     "durationMinutes": duration_minutes,
                     "flightStatus": flight.flightStatus,
+                    "statusReason": flight.statusReason,
                     "aircraft": (
                         str(flight.refAircraft)
                         if flight.refAircraft
@@ -698,7 +721,7 @@ def get_weather_alerts():
             .all()
         )
         flights = [
-            f for f in all_flights if not _is_cancelled_status(f.flightStatus)
+            f for f in all_flights if not _is_non_operational_status(f.flightStatus)
         ]
 
         alerts = []
@@ -744,6 +767,7 @@ def get_weather_alerts():
                         else None
                     ),
                     "flightStatus": flight.flightStatus,
+                    "statusReason": flight.statusReason,
                     "weatherAI": assessment,
                 })
 
@@ -803,7 +827,7 @@ def get_weather_outlook():
             .all()
         )
         flights = [
-            f for f in all_flights if not _is_cancelled_status(f.flightStatus)
+            f for f in all_flights if not _is_non_operational_status(f.flightStatus)
         ]
 
         assessments = weather_engine.assess_many_flights(
@@ -845,6 +869,7 @@ def get_weather_outlook():
                     else None
                 ),
                 "flightStatus": flight.flightStatus,
+                "statusReason": flight.statusReason,
                 "forecastPhase": phase,
                 "forecastPhaseLabel": assessment.get(
                     "forecastPhaseLabel"
@@ -1090,13 +1115,15 @@ def create_flight():
             "Retardé": "Delayed",
             "En Vol": "In-Flight",
             "Annulé": "Cancelled",
+            "Suspendu": "Suspended",
+            "Suspendue": "Suspended",
             "Effectué": "Effectué",
         }
         initial_status = status_mapping.get(frontend_status, "Scheduled")
 
         now_utc = datetime.now(timezone.utc)
 
-        if _is_cancelled_status(initial_status):
+        if _is_non_operational_status(initial_status):
             pass  # respecté
         elif arr_time < now_utc:
             initial_status = "Effectué"
@@ -1251,6 +1278,8 @@ def update_flight(id):
             "Retardé": "Delayed",
             "En Vol": "In-Flight",
             "Annulé": "Cancelled",
+            "Suspendu": "Suspended",
+            "Suspendue": "Suspended",
             "Effectué": "Effectué",
         }
         new_status = status_mapping.get(frontend_status, frontend_status)
@@ -1258,7 +1287,7 @@ def update_flight(id):
         now_utc = datetime.now(timezone.utc)
 
         # Priorité : Annulé/Effectué manuels > météo > status initial
-        if _is_cancelled_status(new_status) or new_status in {
+        if _is_non_operational_status(new_status) or new_status in {
             "Effectué",
             "Effectue",
         }:

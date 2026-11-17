@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { FC } from 'react';
+import type { FC, FormEvent } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -21,7 +21,7 @@ import FlightSchedulerDetails, {
   type AutoScheduleResponse,
   type Flight,
 } from './FlightSchedulerDetails';
-import { getAuthSession } from '../Api/apiService';
+import { authFetch, getAuthSession } from '../Api/apiService';
 
 /* ============================================================================
  * CONFIGURATION API — Python (port 5000 en dev, /python en prod via Nginx)
@@ -70,6 +70,22 @@ interface EligibleFlight {
 interface MessageState {
   text: string;
   type: 'success' | 'error' | 'info';
+}
+
+type FlightStatusAction = 'Cancelled' | 'Suspended';
+
+interface PendingFlightStatusAction {
+  flight: Flight;
+  status: FlightStatusAction;
+}
+
+interface FlightStatusActionResponse {
+  statusChanged: boolean;
+  notifications: {
+    recipients: number;
+    notified: number;
+    failed: number;
+  };
 }
 
 interface RawGanttRow extends GanttRow {
@@ -144,6 +160,7 @@ const normalizeFlightStatus = (value?: string | null): string => {
   if (['IN-FLIGHT', 'IN FLIGHT', 'EN VOL'].includes(normalized)) return 'En Vol';
   if (['DELAYED', 'RETARDÉ', 'RETARDE', 'SHIFTED'].includes(normalized)) return 'Retardé';
   if (['CANCELLED', 'CANCELED', 'ANNULÉ', 'ANNULE'].includes(normalized)) return 'Annulé';
+  if (['SUSPENDED', 'SUSPENDU', 'SUSPENDUE'].includes(normalized)) return 'Suspendu';
   if (['EFFECTUÉ', 'EFFECTUE', 'DONE', 'COMPLETED', 'LANDED'].includes(normalized)) return 'Effectué';
   return 'Planifié';
 };
@@ -316,6 +333,10 @@ export const FlightSchedulerDashboard: FC = () => {
   const [message, setMessage] = useState<MessageState | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedStatus, setSelectedStatus] = useState('TOUS');
+  const [pendingStatusAction, setPendingStatusAction] =
+    useState<PendingFlightStatusAction | null>(null);
+  const [statusReason, setStatusReason] = useState('');
+  const [savingStatus, setSavingStatus] = useState(false);
 
   /* -------------------------------------------------------------------------
    * CHARGEMENT
@@ -523,7 +544,86 @@ export const FlightSchedulerDashboard: FC = () => {
     { id: 'Retardé', label: 'Retardés' },
     { id: 'Effectué', label: 'Effectués' },
     { id: 'Annulé', label: 'Annulés' },
+    { id: 'Suspendu', label: 'Suspendus' },
   ];
+
+  const openFlightStatusAction = (
+    refFlight: string,
+    status: FlightStatusAction,
+  ) => {
+    const flight = flights.find((item) => item.refFlight === refFlight);
+    if (!flight) {
+      setMessage({ type: 'error', text: 'Ce vol est introuvable. Actualisez le programme.' });
+      return;
+    }
+
+    setStatusReason('');
+    setPendingStatusAction({ flight, status });
+  };
+
+  const submitFlightStatusAction = async (
+    event: FormEvent<HTMLFormElement>,
+  ) => {
+    event.preventDefault();
+    if (!pendingStatusAction || savingStatus) return;
+
+    const reason = statusReason.trim();
+    if (reason.length < 3) {
+      setMessage({ type: 'info', text: 'Saisissez un motif d’au moins 3 caractères.' });
+      return;
+    }
+
+    setSavingStatus(true);
+    setMessage(null);
+    try {
+      const response = await authFetch(
+        `/flights/${pendingStatusAction.flight.refFlight}/status`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            status: pendingStatusAction.status,
+            reason,
+          }),
+        },
+      );
+      if (!response.ok) {
+        throw new Error(
+          await getErrorMessage(response, 'Impossible de modifier le statut du vol.'),
+        );
+      }
+
+      const result =
+        (await response.json()) as FlightStatusActionResponse;
+      const { flight, status } = pendingStatusAction;
+      setPendingStatusAction(null);
+      setStatusReason('');
+      await fetchData();
+
+      const statusLabel = status === 'Cancelled' ? 'annulé' : 'suspendu';
+      const notificationMessage =
+        result.notifications.recipients === 0
+          ? 'Aucun membre d’équipage n’est affecté à ce vol.'
+          : result.notifications.notified > 0
+            ? `${result.notifications.notified}/${result.notifications.recipients} membre(s) d’équipage informé(s).`
+            : `Le vol est modifié, mais aucun membre d’équipage n’a pu être informé (${result.notifications.failed} échec(s)).`;
+      setMessage({
+        type:
+          result.notifications.failed > 0 ||
+          result.notifications.recipients === 0
+            ? 'info'
+            : 'success',
+        text: `Le vol ${flight.flightNumber} a été ${statusLabel}. ${notificationMessage}`,
+      });
+    } catch (error: unknown) {
+      setMessage({
+        type: 'error',
+        text: getFriendlyError(error, 'Impossible de modifier le statut du vol.'),
+      });
+    } finally {
+      setSavingStatus(false);
+    }
+  };
 
   /* -------------------------------------------------------------------------
    * RENDER
@@ -665,6 +765,8 @@ export const FlightSchedulerDashboard: FC = () => {
             selectedStatus={selectedStatus}
             isPreview={isPreview}
             assignmentLookup={assignmentLookup}
+            canManageSchedule={canManageSchedule}
+            onChangeFlightStatus={openFlightStatusAction}
           />
         </section>
 
@@ -677,6 +779,98 @@ export const FlightSchedulerDashboard: FC = () => {
           />
         </section>}
       </div>
+      {pendingStatusAction && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-sm"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.currentTarget === event.target && !savingStatus) {
+              setPendingStatusAction(null);
+            }
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="flight-status-action-title"
+            className="w-full max-w-lg overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+          >
+            <header className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+              <div>
+                <h2 id="flight-status-action-title" className="text-base font-bold text-slate-900">
+                  {pendingStatusAction.status === 'Cancelled'
+                    ? 'Annuler le vol'
+                    : 'Suspendre le vol'}
+                </h2>
+                <p className="mt-1 text-sm text-slate-600">
+                  {pendingStatusAction.flight.flightNumber} ·{' '}
+                  {pendingStatusAction.flight.origin} →{' '}
+                  {pendingStatusAction.flight.destination}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPendingStatusAction(null)}
+                disabled={savingStatus}
+                aria-label="Fermer"
+                className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 disabled:opacity-50"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </header>
+            <form onSubmit={submitFlightStatusAction}>
+              <div className="space-y-3 p-5">
+                <p className="text-sm leading-5 text-slate-600">
+                  {pendingStatusAction.status === 'Cancelled'
+                    ? 'Les membres d’équipage affectés seront informés par notification et e-mail.'
+                    : 'Les membres d’équipage affectés seront informés de la suspension par notification et e-mail.'}
+                </p>
+                <label className="block">
+                  <span className="mb-1.5 block text-sm font-semibold text-slate-700">
+                    Motif <span className="text-rose-600">*</span>
+                  </span>
+                  <textarea
+                    autoFocus
+                    required
+                    minLength={3}
+                    maxLength={500}
+                    rows={4}
+                    value={statusReason}
+                    onChange={(event) => setStatusReason(event.target.value)}
+                    placeholder="Précisez la raison de cette décision…"
+                    className={`w-full resize-y rounded-xl border border-slate-200 px-3 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 ${FOCUS_RING}`}
+                  />
+                  <span className="mt-1 block text-right text-xs text-slate-400">
+                    {statusReason.length}/500
+                  </span>
+                </label>
+              </div>
+              <footer className="flex flex-col-reverse gap-2 border-t border-slate-100 bg-slate-50/70 px-5 py-4 sm:flex-row sm:justify-end">
+                <button
+                  type="button"
+                  onClick={() => setPendingStatusAction(null)}
+                  disabled={savingStatus}
+                  className="h-10 rounded-lg border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 disabled:opacity-50"
+                >
+                  Retour
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingStatus || statusReason.trim().length < 3}
+                  className={`inline-flex h-10 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                    pendingStatusAction.status === 'Cancelled'
+                      ? 'bg-rose-600 hover:bg-rose-700'
+                      : 'bg-violet-700 hover:bg-violet-800'
+                  }`}
+                >
+                  {savingStatus ? <RefreshCw className="h-4 w-4 animate-spin" /> : null}
+                  {savingStatus ? 'Enregistrement…' : 'Confirmer'}
+                </button>
+              </footer>
+            </form>
+          </section>
+        </div>
+      )}
     </div>
   );
 };

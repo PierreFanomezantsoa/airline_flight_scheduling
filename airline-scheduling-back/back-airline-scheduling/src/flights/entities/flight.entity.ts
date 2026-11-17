@@ -54,6 +54,9 @@ export class Flight {
   })
   flightStatus!: FlightStatus;
 
+  @Column({ name: 'status_reason', type: 'text', nullable: true })
+  statusReason!: string | null;
+
   @Column({ name: 'ref_aircraft', type: 'uuid', nullable: true })
   refAircraft!: string | null;
 

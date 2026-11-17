@@ -62,6 +62,17 @@ class AutomaticScheduleScenarioTests(unittest.TestCase):
         self.assertEqual(result["metrics"]["unassignedFlights"], 0)
         self.assertEqual(result["assignments"][0]["shiftMinutes"], 0)
 
+    def test_suspended_flight_is_not_scheduled(self):
+        flight = self.make_flight(
+            "flight-1", self.departure, self.departure + timedelta(hours=2)
+        )
+        flight.flightStatus = "Suspended"
+
+        result = self.run_scenario([flight], [self.make_aircraft()])
+
+        self.assertEqual(result["metrics"]["assignedFlights"], 0)
+        self.assertEqual(result["assignments"], [])
+
     def test_overlapping_flight_is_not_assigned_to_same_aircraft(self):
         aircraft = self.make_aircraft()
         flights = [

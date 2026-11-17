@@ -9,6 +9,7 @@ export enum FlightStatus {
   SCHEDULED = 'Scheduled',
   DELAYED = 'Delayed',
   CANCELLED = 'Cancelled',
+  SUSPENDED = 'Suspended',
   IN_FLIGHT = 'In-Flight',
   COMPLETED = 'Completed',
   EFFECTUE = 'Effectué',

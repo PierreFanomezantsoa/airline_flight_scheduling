@@ -543,7 +543,7 @@ export const DashboardGantt: React.FC = () => {
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="rounded-lg border border-slate-200 p-3">
-                    <p className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600"><Gauge className="h-3.5 w-3.5 text-blue-700"/>Ponctualité (API / estimation)</p>
+                    <p className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600"><Gauge className="h-3.5 w-3.5 text-blue-700"/>Ponctualité</p>
                     <p className="mt-2 text-2xl font-bold tabular-nums text-slate-900">{Number(metrics.otpRate ?? 0).toFixed(1)} %</p>
                     <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-blue-100"><div className="h-full rounded-full bg-blue-700" style={{width: `${Math.min(100, Math.max(0, Number(metrics.otpRate ?? 0)))}%`}}/></div>
                   </div>

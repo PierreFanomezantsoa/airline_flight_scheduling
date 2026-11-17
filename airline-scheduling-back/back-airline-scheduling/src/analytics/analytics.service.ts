@@ -24,7 +24,10 @@ export class AnalyticsService {
     ]);
 
     const plannedBlockHours = flights.reduce((sum, flight) => {
-      if (flight.flightStatus === FlightStatus.CANCELLED) return sum;
+      if (
+        flight.flightStatus === FlightStatus.CANCELLED ||
+        flight.flightStatus === FlightStatus.SUSPENDED
+      ) return sum;
       return sum + Math.max(
         0,
         (flight.arrivalTime.getTime() - flight.departureTime.getTime()) / 3_600_000,

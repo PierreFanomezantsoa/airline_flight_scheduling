@@ -52,6 +52,9 @@ IGNORED_FLIGHT_STATUSES = {
     "CANCELED",
     "ANNULE",
     "ANNULÉ",
+    "SUSPENDED",
+    "SUSPENDU",
+    "SUSPENDUE",
     "EFFECTUE",
     "EFFECTUÉ",
     "DONE",
@@ -74,6 +77,16 @@ CANCELLED_FLIGHT_STATUSES = {
     "ANNULE",
     "ANNULÉ",
 }
+
+SUSPENDED_FLIGHT_STATUSES = {
+    "SUSPENDED",
+    "SUSPENDU",
+    "SUSPENDUE",
+}
+
+NON_OPERATIONAL_FLIGHT_STATUSES = (
+    CANCELLED_FLIGHT_STATUSES | SUSPENDED_FLIGHT_STATUSES
+)
 
 
 # =============================================================================
@@ -179,8 +192,8 @@ def _normalized_flight_status(flight: Flight) -> str:
         return str(raw).strip().upper() if raw else ""
 
 
-def _is_cancelled_flight(flight: Flight) -> bool:
-    return _normalized_flight_status(flight) in CANCELLED_FLIGHT_STATUSES
+def _is_non_operational_flight(flight: Flight) -> bool:
+    return _normalized_flight_status(flight) in NON_OPERATIONAL_FLIGHT_STATUSES
 
 
 def _is_terminal_flight(flight: Flight) -> bool:
@@ -840,7 +853,7 @@ def generate_automatic_schedule():
                 flight.departureTime = datetime.fromisoformat(item["departure"])
                 flight.arrivalTime = datetime.fromisoformat(item["arrival"])
 
-                if not _is_cancelled_flight(flight):
+                if not _is_non_operational_flight(flight):
                     flight.flightStatus = "Scheduled"
 
             db.session.commit()
@@ -918,8 +931,6 @@ def get_current_schedule_gantt():
         # Filtre Python — fonctionne avec n'importe quel type de colonne
         flights = []
         for flight in all_flights:
-            if _is_cancelled_flight(flight):
-                continue
             if not include_terminal and _is_terminal_flight(flight):
                 continue
             flights.append(flight)
@@ -1031,6 +1042,7 @@ def get_current_schedule_gantt():
                         round((arr - dep).total_seconds() / 60)
                     ),
                     "flightStatus": getattr(flight, "flightStatus", None),
+                    "statusReason": getattr(flight, "statusReason", None),
                     "label": (
                         f"{flight_number or 'VOL'} · {origin} → {destination}"
                     ),

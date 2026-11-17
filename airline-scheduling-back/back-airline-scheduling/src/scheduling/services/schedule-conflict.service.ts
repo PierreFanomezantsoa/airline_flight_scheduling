@@ -1,6 +1,6 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Not, Repository } from 'typeorm';
+import { In, Not, Repository } from 'typeorm';
 import { SchedulingPolicy } from '../../common/constants/scheduling-policy';
 import { NetworkConfigurationService } from '../../network-configuration/network-configuration.service';
 import {
@@ -128,7 +128,11 @@ export class ScheduleConflictService {
 
   async detectAll(): Promise<ScheduleConflict[]> {
     const flights = await this.flightRepository.find({
-      where: { flightStatus: Not(FlightStatus.CANCELLED) },
+      where: {
+        flightStatus: Not(
+          In([FlightStatus.CANCELLED, FlightStatus.SUSPENDED]),
+        ),
+      },
       relations: ['aircraft', 'aircraft.aircraftType'],
       order: { departureTime: 'ASC' },
     });
@@ -278,7 +282,12 @@ export class ScheduleConflictService {
     const qb = this.flightRepository
       .createQueryBuilder('flight')
       .where('flight.refAircraft = :refAircraft', { refAircraft: aircraft.refAircraft })
-      .andWhere('flight.flightStatus != :cancelled', { cancelled: FlightStatus.CANCELLED })
+      .andWhere('flight.flightStatus NOT IN (:...nonOperationalStatuses)', {
+        nonOperationalStatuses: [
+          FlightStatus.CANCELLED,
+          FlightStatus.SUSPENDED,
+        ],
+      })
       .andWhere('flight.departureTime < :arrival', { arrival: candidate.arrivalTime })
       .andWhere('flight.arrivalTime > :departure', { departure: candidate.departureTime });
     if (excludeFlightId) qb.andWhere('flight.refFlight != :excludeFlightId', { excludeFlightId });
@@ -312,7 +321,12 @@ export class ScheduleConflictService {
     const qb = this.flightRepository
       .createQueryBuilder('flight')
       .where('flight.refAircraft = :refAircraft', { refAircraft: aircraft.refAircraft })
-      .andWhere('flight.flightStatus != :cancelled', { cancelled: FlightStatus.CANCELLED });
+      .andWhere('flight.flightStatus NOT IN (:...nonOperationalStatuses)', {
+        nonOperationalStatuses: [
+          FlightStatus.CANCELLED,
+          FlightStatus.SUSPENDED,
+        ],
+      });
     if (excludeFlightId) qb.andWhere('flight.refFlight != :excludeFlightId', { excludeFlightId });
 
     const rotations = await qb.orderBy('flight.departureTime', 'ASC').getMany();
@@ -380,8 +394,11 @@ export class ScheduleConflictService {
     const qb = this.flightRepository
       .createQueryBuilder('flight')
       .where('flight.refAircraft = :refAircraft', { refAircraft: aircraft.refAircraft })
-      .andWhere('flight.flightStatus != :cancelled', {
-        cancelled: FlightStatus.CANCELLED,
+      .andWhere('flight.flightStatus NOT IN (:...nonOperationalStatuses)', {
+        nonOperationalStatuses: [
+          FlightStatus.CANCELLED,
+          FlightStatus.SUSPENDED,
+        ],
       })
       .andWhere('flight.hoursRecorded = FALSE')
       .andWhere('flight.departureTime < :candidateDeparture', {
@@ -510,7 +527,10 @@ export class ScheduleConflictService {
     const byUser = new Map<string, CrewAssignment[]>();
 
     for (const assignment of assignments) {
-      if (assignment.flight.flightStatus === FlightStatus.CANCELLED) continue;
+      if (
+        assignment.flight.flightStatus === FlightStatus.CANCELLED ||
+        assignment.flight.flightStatus === FlightStatus.SUSPENDED
+      ) continue;
       const list = byUser.get(assignment.refUser) ?? [];
       list.push(assignment);
       byUser.set(assignment.refUser, list);
@@ -591,6 +611,7 @@ export class ScheduleConflictService {
       departureTime: candidate.departureTime,
       arrivalTime: candidate.arrivalTime,
       flightStatus: FlightStatus.SCHEDULED,
+      statusReason: null,
       refAircraft: aircraft.refAircraft,
       aircraft: aircraft,
       hoursRecorded: false,

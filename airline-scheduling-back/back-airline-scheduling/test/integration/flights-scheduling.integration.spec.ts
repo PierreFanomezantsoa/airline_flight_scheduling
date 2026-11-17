@@ -95,6 +95,7 @@ describe('Flights + Scheduling (integration)', () => {
         fleetService as any,
         schedulingService as any,
         dataSource as any,
+        {} as any,
       );
 
       const created = await service.create({
@@ -159,6 +160,80 @@ describe('Flights + Scheduling (integration)', () => {
     },
   );
 
+  it('updates the flight status and notifies the assigned crew', async () => {
+    const repository = makeRepository();
+    const { dataSource, manager } = makeDataSource(repository);
+    const flight = {
+      refFlight: 'flight-1',
+      flightNumber: 'AFK-412',
+      flightStatus: FlightStatus.SCHEDULED,
+      statusReason: null,
+    };
+    manager.findOne.mockResolvedValue(flight);
+    const crewService = {
+      notifyFlightStatusChange: jest.fn().mockResolvedValue({
+        recipients: 1,
+        notified: 1,
+        failed: 0,
+      }),
+    };
+    const service = new FlightsService(
+      repository as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      dataSource as any,
+      crewService as any,
+    );
+
+    const result = await service.changeStatus('flight-1', {
+      status: FlightStatus.CANCELLED,
+      reason: 'Maintenance operationnelle',
+    });
+
+    expect(result).toMatchObject({
+      statusChanged: true,
+      flight: {
+        flightStatus: FlightStatus.CANCELLED,
+        statusReason: 'Maintenance operationnelle',
+      },
+      notifications: { recipients: 1, notified: 1, failed: 0 },
+    });
+    expect(crewService.notifyFlightStatusChange).toHaveBeenCalledWith(
+      expect.objectContaining({ flightStatus: FlightStatus.CANCELLED }),
+      FlightStatus.CANCELLED,
+      'Maintenance operationnelle',
+    );
+  });
+
+  it('rejects cancelling a completed flight without notifying crew', async () => {
+    const repository = makeRepository();
+    const { dataSource, manager } = makeDataSource(repository);
+    manager.findOne.mockResolvedValue({
+      refFlight: 'flight-1',
+      flightStatus: FlightStatus.COMPLETED,
+    });
+    const crewService = {
+      notifyFlightStatusChange: jest.fn(),
+    };
+    const service = new FlightsService(
+      repository as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      dataSource as any,
+      crewService as any,
+    );
+
+    await expect(
+      service.changeStatus('flight-1', {
+        status: FlightStatus.CANCELLED,
+        reason: 'Maintenance operationnelle',
+      }),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(crewService.notifyFlightStatusChange).not.toHaveBeenCalled();
+  });
+
   it(
     'empêche l’enregistrement quand le moteur de planning ' +
       'détecte un chevauchement aircraft',
@@ -196,6 +271,7 @@ describe('Flights + Scheduling (integration)', () => {
         fleetService as any,
         schedulingService as any,
         dataSource as any,
+        {} as any,
       );
 
       await expect(
@@ -275,6 +351,7 @@ describe('Flights + Scheduling (integration)', () => {
         fleetService as any,
         {} as any,
         dataSource as any,
+        {} as any,
       );
 
       const result = await service.syncCompletedFlights(

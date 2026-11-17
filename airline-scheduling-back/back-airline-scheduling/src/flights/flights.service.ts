@@ -10,9 +10,11 @@ import { AirportsService } from '../airports/airports.service';
 import { FlightStatus } from '../common/enums/airline.enums';
 import { normalizeFlightNumber, normalizeIata } from '../common/utils/normalizers';
 import { FleetService } from '../fleet/fleet.service';
+import { CrewService } from '../crew/crew.service';
 import { AircraftAvailabilityQueryDto } from '../scheduling/dto/aircraft-availability-query.dto';
 import { SchedulingService } from '../scheduling/services/scheduling.service';
 import { CreateFlightDto } from './dto/create-flight.dto';
+import { ChangeFlightStatusDto } from './dto/change-flight-status.dto';
 import { UpdateFlightDto } from './dto/update-flight.dto';
 import { Flight } from './entities/flight.entity';
 import type { CompletedFlightsSyncResult } from './interfaces/completed-flights-sync-result.interface';
@@ -26,6 +28,7 @@ export class FlightsService {
     private readonly fleetService: FleetService,
     private readonly schedulingService: SchedulingService,
     private readonly dataSource: DataSource,
+    private readonly crewService: CrewService,
   ) {}
 
   findAll(): Promise<Flight[]> {
@@ -198,6 +201,82 @@ export class FlightsService {
     return this.findOne(id);
   }
 
+  async changeStatus(
+    id: string,
+    dto: ChangeFlightStatusDto,
+  ): Promise<{
+    flight: Flight;
+    statusChanged: boolean;
+    notifications: {
+      recipients: number;
+      notified: number;
+      failed: number;
+    };
+  }> {
+    if (
+      dto.status !== FlightStatus.CANCELLED &&
+      dto.status !== FlightStatus.SUSPENDED
+    ) {
+      throw new BadRequestException(
+        'Le statut doit être « Cancelled » ou « Suspended ».',
+      );
+    }
+
+    const reason = dto.reason.trim();
+    if (reason.length < 3 || reason.length > 500) {
+      throw new BadRequestException(
+        'Le motif doit contenir entre 3 et 500 caractères.',
+      );
+    }
+
+    const statusChanged = await this.dataSource.transaction(async (manager) => {
+      const flight = await this.findOneForUpdate(manager, id);
+      const currentStatus = this.normalizeStatus(flight.flightStatus);
+      const targetStatus = this.normalizeStatus(dto.status);
+
+      if (currentStatus === targetStatus) return false;
+
+      if (
+        ['IN FLIGHT', 'EN VOL', 'COMPLETED', 'EFFECTUE', 'DONE', 'LANDED'].includes(
+          currentStatus,
+        )
+      ) {
+        throw new ConflictException(
+          'Un vol en cours ou déjà effectué ne peut pas être annulé ou suspendu.',
+        );
+      }
+
+      if (['CANCELLED', 'CANCELED', 'ANNULE'].includes(currentStatus)) {
+        throw new ConflictException('Un vol déjà annulé ne peut pas changer de statut.');
+      }
+
+      if (
+        ['SUSPENDED', 'SUSPENDU', 'SUSPENDUE'].includes(currentStatus) &&
+        dto.status !== FlightStatus.CANCELLED
+      ) {
+        throw new ConflictException(
+          'Un vol suspendu ne peut être que définitivement annulé.',
+        );
+      }
+
+      flight.flightStatus = dto.status;
+      flight.statusReason = reason;
+      await manager.save(Flight, flight);
+      return true;
+    });
+
+    const flight = await this.findOne(id);
+    const notifications = statusChanged
+      ? await this.crewService.notifyFlightStatusChange(
+          flight,
+          dto.status,
+          reason,
+        )
+      : { recipients: 0, notified: 0, failed: 0 };
+
+    return { flight, statusChanged, notifications };
+  }
+
   /**
    * Termine explicitement un flight et crédite ses heures à l'appareil.
    *
@@ -261,8 +340,11 @@ export class FlightsService {
         'flight.arrivalTime',
       ])
       .where('flight.arrivalTime <= :now', { now })
-      .andWhere('flight.flightStatus != :cancelled', {
-        cancelled: FlightStatus.CANCELLED,
+      .andWhere('flight.flightStatus NOT IN (:...nonOperationalStatuses)', {
+        nonOperationalStatuses: [
+          FlightStatus.CANCELLED,
+          FlightStatus.SUSPENDED,
+        ],
       })
       .andWhere(
         `(flight.flightStatus NOT IN (:...completedStatuses)
@@ -413,10 +495,13 @@ export class FlightsService {
     flight: Flight,
     referenceTime: Date,
   ): void {
-    if (flight.flightStatus === FlightStatus.CANCELLED) {
+    if (
+      flight.flightStatus === FlightStatus.CANCELLED ||
+      flight.flightStatus === FlightStatus.SUSPENDED
+    ) {
       throw new ConflictException({
-        code: 'CANCELLED_FLIGHT_CANNOT_BE_COMPLETED',
-        message: 'Un flight annulé ne peut pas être déclaré effectué.',
+        code: 'NON_OPERATIONAL_FLIGHT_CANNOT_BE_COMPLETED',
+        message: 'Un vol annulé ou suspendu ne peut pas être déclaré effectué.',
         refFlight: flight.refFlight,
       });
     }
@@ -510,6 +595,15 @@ export class FlightsService {
     }
 
     return flight;
+  }
+
+  private normalizeStatus(status: FlightStatus | string): string {
+    return String(status)
+      .trim()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toUpperCase()
+      .replace(/[_-]/g, ' ');
   }
 
   private async validateAirports(
