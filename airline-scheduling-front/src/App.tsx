@@ -10,7 +10,7 @@ import {
 
 import type { ReactNode } from 'react';
 
-import { ChevronDown, LoaderCircle, LogOut, Mail, ShieldCheck, User } from 'lucide-react';
+import { ChevronDown, LoaderCircle, LogOut, Mail, Settings, ShieldCheck, User } from 'lucide-react';
 
 // =============================================================================
 // DASHBOARD
@@ -79,6 +79,7 @@ import type { ActiveScreen } from './features/dashboard/Sidebar';
 import { AuthPage } from './features/auth/AuthPage';
 import { AdminDashboard } from './features/auth/AdminDashboard';
 import UsersManagementPage from './features/auth/UsersManagementPage';
+import ProfileSettingsPage from './features/auth/ProfileSettingsPage';
 
 // =============================================================================
 // API AUTH
@@ -87,6 +88,7 @@ import UsersManagementPage from './features/auth/UsersManagementPage';
 import {
   clearAuthSession,
   getAuthSession,
+  updateAuthSessionUser,
   type PublicUser,
   type UserRole,
 } from './features/Api/apiService';
@@ -120,25 +122,25 @@ const LOGOUT_ANIMATION_MS = 1800;
 const ROLE_SCREEN_PERMISSIONS: Record<UserRole, ActiveScreen[]> = {
   Admin: [
     'dashboard', 'users', 'scheduling', 'aircraft', 'airports', 'flights',
-    'flight-history', 'crew', 'maintenance', 'optimization', 'help',
+    'flight-history', 'crew', 'maintenance', 'optimization', 'help', 'profile',
   ],
   Planificateur: [
     'dashboard', 'scheduling', 'aircraft', 'airports', 'flights',
-    'flight-history', 'crew', 'optimization', 'help',
+    'flight-history', 'crew', 'optimization', 'help', 'profile',
   ],
   Regulator: [
-    'dashboard', 'scheduling', 'airports', 'flights', 'flight-history', 'crew', 'optimization', 'help',
+    'dashboard', 'scheduling', 'airports', 'flights', 'flight-history', 'crew', 'optimization', 'help', 'profile',
   ],
   Maintenance_Engineer: [
     'dashboard', 'scheduling', 'aircraft', 'maintenance',
-    'optimization', 'help',
+    'optimization', 'help', 'profile',
   ],
   Crew_Member: [
-    'dashboard', 'flights', 'flight-history', 'crew', 'help',
+    'dashboard', 'flights', 'flight-history', 'crew', 'help', 'profile',
   ],
   Product_Owner: [
     'dashboard', 'scheduling', 'aircraft', 'flight-history',
-    'maintenance', 'optimization', 'help',
+    'maintenance', 'optimization', 'help', 'profile',
   ],
 };
 
@@ -206,6 +208,10 @@ const SCREEN_META: Record<
   help: {
     title: 'Aide et support',
     subtitle: 'Documentation et assistance utilisateur',
+  },
+  profile: {
+    title: 'Paramètres du profil',
+    subtitle: 'Gestion de vos informations personnelles et de votre mot de passe',
   },
 };
 
@@ -369,6 +375,16 @@ function App() {
     },
     [user]
   );
+
+  const handleProfileUpdated = useCallback((updatedUser: PublicUser) => {
+    updateAuthSessionUser(updatedUser);
+    setUser({
+      refUser: updatedUser.refUser,
+      userName: updatedUser.userName,
+      email: updatedUser.email,
+      role: updatedUser.role,
+    });
+  }, []);
 
   // ===========================================================================
   // CONTRÔLE DES AUTORISATIONS
@@ -557,8 +573,15 @@ function App() {
       disruptions: <DisruptionCenter />,
       optimization: <FlightOptimizationDashboard />,
       help: <HelpSupportPage />,
+      profile: (
+        <ProfileSettingsPage
+          user={user ?? { userName: '', email: '' }}
+          onBack={() => setActiveScreen('dashboard')}
+          onUserUpdated={handleProfileUpdated}
+        />
+      ),
     }),
-    []
+    [handleProfileUpdated, setActiveScreen, user]
   );
 
   // ===========================================================================
@@ -726,6 +749,20 @@ function App() {
 
                     {/* Action */}
                     <div className="px-2 pb-2">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setIsProfileMenuOpen(false);
+                          setActiveScreen('profile');
+                        }}
+                        className="group flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[13px] font-semibold text-slate-700 transition-colors hover:bg-emerald-50 hover:text-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/30"
+                      >
+                        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-500 transition-colors group-hover:bg-emerald-100 group-hover:text-emerald-700">
+                          <Settings className="h-4 w-4" />
+                        </span>
+                        <span className="flex-1">Paramètres du profil</span>
+                      </button>
                       <button
                         type="button"
                         role="menuitem"

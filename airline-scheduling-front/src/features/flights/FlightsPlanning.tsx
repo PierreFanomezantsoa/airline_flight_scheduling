@@ -190,7 +190,7 @@ const STATUS_STYLES: Record<NormalizedStatus, { badge: string; dot: string }> = 
   Retardé: { badge: 'bg-amber-50 text-amber-700', dot: 'bg-amber-500' },
   'En Vol': { badge: 'bg-blue-50 text-blue-700', dot: 'bg-blue-500' },
   Annulé: { badge: 'bg-rose-50 text-rose-700', dot: 'bg-rose-500' },
-  Effectué: { badge: 'bg-slate-100 text-slate-600', dot: 'bg-slate-400' },
+  Effectué: { badge: 'bg-emerald-50 text-emerald-700', dot: 'bg-emerald-500' },
 };
 
 const STATUS_FILTERS = [

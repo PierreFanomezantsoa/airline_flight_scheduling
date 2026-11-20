@@ -73,6 +73,13 @@ export interface AuthSession {
   token: string;
 }
 
+export interface UpdateOwnProfilePayload {
+  email: string;
+  userName: string;
+  currentPassword?: string;
+  newPassword?: string;
+}
+
 // =============================================================================
 // RÉPONSES ADMIN
 // =============================================================================
@@ -321,7 +328,8 @@ export async function authFetch(
     const normalizedPath = path.split('?')[0];
     const isAllowedUserAdministration =
       /^\/users\/[0-9a-f-]+\/(approve|reject|pending)$/i.test(normalizedPath) ||
-      (method === 'DELETE' && /^\/users\/[0-9a-f-]+$/i.test(normalizedPath));
+      (method === 'DELETE' && /^\/users\/[0-9a-f-]+$/i.test(normalizedPath)) ||
+      (method === 'PATCH' && normalizedPath === '/users/me/profile');
 
     if (!isAllowedUserAdministration) {
       throw new ApiError(
@@ -582,6 +590,15 @@ export function saveAuthSession(auth: AuthResponse, rememberMe: boolean): void {
   storage.setItem(key, JSON.stringify(session));
 }
 
+export async function updateOwnProfile(
+  payload: UpdateOwnProfilePayload,
+): Promise<PublicUser> {
+  return authRequestJson<PublicUser>('/users/me/profile', {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
 // =============================================================================
 // GET SESSION
 // =============================================================================
@@ -639,6 +656,19 @@ export function getAuthSession(): AuthSession | null {
 export function clearAuthSession(): void {
   localStorage.removeItem(LOCAL_SESSION_KEY);
   sessionStorage.removeItem(SESSION_SESSION_KEY);
+}
+
+export function updateAuthSessionUser(user: PublicUser): void {
+  const session = getAuthSession();
+  if (!session) {
+    throw new ApiError('Aucune session valide trouvée. Veuillez vous reconnecter.', 401);
+  }
+
+  const storage = localStorage.getItem(LOCAL_SESSION_KEY) !== null
+    ? localStorage
+    : sessionStorage;
+  const key = storage === localStorage ? LOCAL_SESSION_KEY : SESSION_SESSION_KEY;
+  storage.setItem(key, JSON.stringify({ ...session, user }));
 }
 
 // =============================================================================

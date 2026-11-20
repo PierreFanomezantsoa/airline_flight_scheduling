@@ -20,6 +20,7 @@ import {
   History,
   MapPin,
   Navigation,
+  PauseCircle,
   Plane,
   RefreshCw,
   Search,
@@ -62,6 +63,7 @@ type FlightStatus =
   | 'Scheduled'
   | 'Delayed'
   | 'Cancelled'
+  | 'Suspended'
   | 'Completed'
   | 'In-Flight'
   | string;
@@ -113,6 +115,8 @@ export interface Flight {
   flight_status?: string | null;
   flightStatus?: string;
   status?: string | null;
+  statusReason?: string | null;
+  status_reason?: string | null;
   aircraft?: string | null;
   aircraftModel?: string | null;
   stopover?: string | null;
@@ -146,6 +150,7 @@ interface NormalizedFlight {
   localArrival: string | null;
   durationMinutes: number | null;
   flightStatus: FlightStatus;
+  statusReason: string | null;
   refAircraft: string;
   aircraftRegistration: string;
   stopover: string | null;
@@ -154,7 +159,7 @@ interface NormalizedFlight {
   raw: Flight;
 }
 
-type StatusFilter = 'ALL' | 'Completed' | 'Delayed' | 'Cancelled';
+type StatusFilter = 'ALL' | 'Completed' | 'Delayed' | 'Cancelled' | 'Suspended';
 
 interface FlightHistoryProps {
   apiUrl?: string;
@@ -171,6 +176,7 @@ const normalizeStatus = (status?: string | null): FlightStatus => {
   if (['completed', 'effectué', 'effectue', 'done'].includes(value)) return 'Completed';
   if (['delayed', 'retardé', 'retarde'].includes(value)) return 'Delayed';
   if (['cancelled', 'canceled', 'annulé', 'annule'].includes(value)) return 'Cancelled';
+  if (['suspended', 'suspendu', 'suspendue'].includes(value)) return 'Suspended';
   if (['in-flight', 'in flight', 'en flight'].includes(value)) return 'In-Flight';
   if (['scheduled', 'planifié', 'planifie', 'programmé', 'programme'].includes(value)) return 'Scheduled';
   return status ?? 'Inconnu';
@@ -190,6 +196,7 @@ const normalizeFlight = (flight: Flight): NormalizedFlight => ({
   flightStatus: normalizeStatus(
     flight.flight_status || flight.flightStatus || flight.status,
   ),
+  statusReason: String(flight.statusReason ?? flight.status_reason ?? '').trim() || null,
   refAircraft: flight.aircraft || 'NON ASSIGNÉ',
   aircraftRegistration: flight.aircraftModel || 'Sans registration',
   stopover: flight.stopover ?? null,
@@ -247,7 +254,7 @@ const formatPercentage = (value?: number | null): string => {
 };
 
 const isHistoryFlight = (flight: NormalizedFlight): boolean => {
-  if (['Completed', 'Delayed', 'Cancelled'].includes(flight.flightStatus)) return true;
+  if (['Completed', 'Delayed', 'Cancelled', 'Suspended'].includes(flight.flightStatus)) return true;
   if (flight.arrivalUtc) {
     const arrival = new Date(flight.arrivalUtc);
     if (!Number.isNaN(arrival.getTime()) && arrival.getTime() < Date.now()) {
@@ -278,6 +285,11 @@ const StatusBadge: FC<{ status: FlightStatus }> = ({ status }) => {
       label: 'Annulé',
       icon: <XCircle size={13} />,
       className: 'border-rose-200 bg-rose-50 text-rose-700',
+    },
+    Suspended: {
+      label: 'Suspendu',
+      icon: <PauseCircle size={13} />,
+      className: 'border-orange-200 bg-orange-50 text-orange-700',
     },
     'In-Flight': {
       label: 'En vol',
@@ -491,6 +503,17 @@ const MobileHistoryCard: FC<MobileHistoryCardProps> = ({ flight, onOpen }) => (
         </div>
       </div>
 
+      {['Cancelled', 'Suspended'].includes(flight.flightStatus) && (
+        <div className="rounded-lg border border-rose-100 bg-rose-50/70 p-3">
+          <p className="text-[10px] font-bold uppercase tracking-wide text-rose-600">
+            Motif {flight.flightStatus === 'Cancelled' ? 'd’annulation' : 'de suspension'}
+          </p>
+          <p className="mt-1 text-xs leading-5 text-rose-900">
+            {flight.statusReason || 'Aucun motif enregistré pour ce vol.'}
+          </p>
+        </div>
+      )}
+
       <div className="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50/50 p-3">
         <span className="text-[10px] font-medium uppercase tracking-wide text-slate-500">
           Météo
@@ -645,7 +668,8 @@ const FlightHistory: FC<FlightHistoryProps> = ({
         flight.origin.toLowerCase().includes(query) ||
         flight.destination.toLowerCase().includes(query) ||
         flight.route.toLowerCase().includes(query) ||
-        flight.aircraftRegistration.toLowerCase().includes(query);
+        flight.aircraftRegistration.toLowerCase().includes(query) ||
+        (flight.statusReason?.toLowerCase().includes(query) ?? false);
 
       const matchesStatus =
         statusFilter === 'ALL' || flight.flightStatus === statusFilter;
@@ -693,10 +717,11 @@ const FlightHistory: FC<FlightHistoryProps> = ({
     const completed = flights.filter((f) => f.flightStatus === 'Completed').length;
     const delayed = flights.filter((f) => f.flightStatus === 'Delayed').length;
     const cancelled = flights.filter((f) => f.flightStatus === 'Cancelled').length;
+    const suspended = flights.filter((f) => f.flightStatus === 'Suspended').length;
     const completionRate =
       flights.length > 0 ? Math.round((completed / flights.length) * 100) : 0;
 
-    return { total: flights.length, completed, delayed, cancelled, completionRate };
+    return { total: flights.length, completed, delayed, cancelled, suspended, completionRate };
   }, [flights]);
 
   /* -------------------------------------------------------------------------
@@ -758,7 +783,7 @@ const FlightHistory: FC<FlightHistoryProps> = ({
       )}
 
       {/* STATS */}
-      <section className="grid grid-cols-2 gap-4 md:grid-cols-4">
+      <section className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
         <StatCard
           title="Historique total"
           value={statistics.total}
@@ -787,6 +812,13 @@ const FlightHistory: FC<FlightHistoryProps> = ({
           subtitle="Annulations"
           tone="bg-rose-50 text-rose-600"
         />
+        <StatCard
+          title="Suspendus"
+          value={statistics.suspended}
+          icon={<PauseCircle size={18} />}
+          subtitle="Vols suspendus"
+          tone="bg-orange-50 text-orange-600"
+        />
       </section>
 
       {/* TABLEAU / CARTES */}
@@ -803,7 +835,7 @@ const FlightHistory: FC<FlightHistoryProps> = ({
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Vol, route, aéroport ou appareil..."
+                placeholder="Vol, route, appareil ou motif..."
                 className="h-10 w-full rounded-lg border border-slate-200 bg-transparent pl-10 pr-9 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10"
               />
               {search && (
@@ -827,6 +859,7 @@ const FlightHistory: FC<FlightHistoryProps> = ({
               <option value="Completed">Effectués</option>
               <option value="Delayed">Retardés</option>
               <option value="Cancelled">Annulés</option>
+              <option value="Suspended">Suspendus</option>
             </select>
 
             <input
@@ -967,7 +1000,17 @@ const FlightHistory: FC<FlightHistoryProps> = ({
                           </td>
 
                           <td className="px-4 py-4 align-middle">
-                            <StatusBadge status={flight.flightStatus} />
+                            <div className="space-y-1.5">
+                              <StatusBadge status={flight.flightStatus} />
+                              {['Cancelled', 'Suspended'].includes(flight.flightStatus) && (
+                                <p
+                                  className="max-w-40 truncate text-[10px] text-slate-500"
+                                  title={flight.statusReason || 'Aucun motif enregistré'}
+                                >
+                                  {flight.statusReason || 'Motif non renseigné'}
+                                </p>
+                              )}
+                            </div>
                           </td>
 
                           <td className="px-4 py-4 align-middle">
@@ -1123,6 +1166,16 @@ const FlightHistory: FC<FlightHistoryProps> = ({
                                       value={flight.flightNumber}
                                     />
                                   </div>
+                                  {['Cancelled', 'Suspended'].includes(flight.flightStatus) && (
+                                    <div className="mt-3 rounded-lg border border-rose-100 bg-rose-50/70 p-3">
+                                      <p className="text-[10px] font-bold uppercase tracking-wide text-rose-600">
+                                        Motif {flight.flightStatus === 'Cancelled' ? 'd’annulation' : 'de suspension'}
+                                      </p>
+                                      <p className="mt-1 text-xs leading-5 text-rose-900">
+                                        {flight.statusReason || 'Aucun motif enregistré pour ce vol.'}
+                                      </p>
+                                    </div>
+                                  )}
                                 </section>
 
                                 <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -1359,6 +1412,20 @@ const FlightHistory: FC<FlightHistoryProps> = ({
                   value={<StatusBadge status={selectedFlight.flightStatus} />}
                 />
               </div>
+
+              {['Cancelled', 'Suspended'].includes(selectedFlight.flightStatus) && (
+                <section className="rounded-xl border border-rose-200 bg-rose-50 p-4">
+                  <div className="flex items-center gap-2">
+                    <AlertTriangle size={15} className="text-rose-600" />
+                    <h3 className="text-xs font-bold text-rose-800">
+                      Motif {selectedFlight.flightStatus === 'Cancelled' ? 'd’annulation' : 'de suspension'}
+                    </h3>
+                  </div>
+                  <p className="mt-2 text-sm leading-6 text-rose-900">
+                    {selectedFlight.statusReason || 'Aucun motif n’a été enregistré pour ce vol.'}
+                  </p>
+                </section>
+              )}
 
               <section className="rounded-xl border border-slate-200 bg-slate-50/50 p-4">
                 <div className="mb-3 flex items-center gap-2">

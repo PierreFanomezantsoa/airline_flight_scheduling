@@ -25,14 +25,17 @@ from __future__ import annotations
 from collections import defaultdict
 
 import numpy as np
-from xgboost import XGBClassifier
+try:
+    from xgboost import XGBClassifier
+except ImportError:
+    XGBClassifier = None
 from datetime import datetime, timezone
 from typing import Any, Optional
 
 from flask import Blueprint, jsonify
 
 import models as models_module
-from models import db, Flight
+from models import Aircraft, db, Flight, MaintenanceSlot
 from common.authorization import require_roles
 from common.datetime_utils import ensure_utc
 from common.status_utils import normalize_status
@@ -73,6 +76,8 @@ def is_cancelled_or_completed(value: Any) -> bool:
         "LANDED",
         "TERMINE",
         "TERMINÉ",
+        "SUSPENDED",
+        "SUSPENDU",
     }
 
 
@@ -394,22 +399,24 @@ class XGBoostConflictClassifier:
 
     def __init__(self, random_state: int = 42):
         self.random_state = random_state
-        self.model = XGBClassifier(
-            objective="multi:softprob",
-            num_class=len(self.labels),
-            n_estimators=240,
-            max_depth=5,
-            learning_rate=0.04,
-            subsample=0.90,
-            colsample_bytree=0.95,
-            min_child_weight=1.0,
-            reg_lambda=1.0,
-            random_state=random_state,
-            n_jobs=1,
-            tree_method="hist",
-            eval_metric="mlogloss",
-        )
-        self._fit_bootstrap_model()
+        self.model = None
+        if XGBClassifier is not None:
+            self.model = XGBClassifier(
+                objective="multi:softprob",
+                num_class=len(self.labels),
+                n_estimators=240,
+                max_depth=5,
+                learning_rate=0.04,
+                subsample=0.90,
+                colsample_bytree=0.95,
+                min_child_weight=1.0,
+                reg_lambda=1.0,
+                random_state=random_state,
+                n_jobs=1,
+                tree_method="hist",
+                eval_metric="mlogloss",
+            )
+            self._fit_bootstrap_model()
 
     @staticmethod
     def _bootstrap_label(gap: float, mismatch: int, delayed: int) -> int:
@@ -463,14 +470,33 @@ class XGBoostConflictClassifier:
         self.model.fit(np.asarray(rows, dtype=float), np.asarray(labels, dtype=int))
 
     def predict(self, features: dict) -> dict:
-        row = np.asarray(
-            [[float(features[name]) for name in self.feature_names]],
-            dtype=float,
-        )
-        probabilities = self.model.predict_proba(row)[0]
-        class_id = int(np.argmax(probabilities))
-        probability = float(probabilities[class_id])
-        conflict_type = self.labels[class_id]
+        if self.model is None:
+            gap = float(features["gap_minutes"])
+            overlap = float(features["overlap_minutes"])
+            mismatch = int(bool(features["location_mismatch"]))
+            delayed = int(bool(features["a_delayed"] or features["b_delayed"]))
+
+            if overlap > 0:
+                conflict_type = "AIRCRAFT_OVERLAP"
+            elif 0 <= gap < MIN_TURNAROUND_MINUTES:
+                conflict_type = "TURNAROUND_TOO_SHORT"
+            elif mismatch and 0 <= gap < POSITIONING_MINUTES:
+                conflict_type = "AIRCRAFT_POSITIONING"
+            elif delayed and 45 <= gap < 75:
+                conflict_type = "ML_CONFLICT_RISK"
+            else:
+                conflict_type = "SAFE"
+
+            probability = 1.0 if conflict_type != "SAFE" else 0.0
+        else:
+            row = np.asarray(
+                [[float(features[name]) for name in self.feature_names]],
+                dtype=float,
+            )
+            probabilities = self.model.predict_proba(row)[0]
+            class_id = int(np.argmax(probabilities))
+            probability = float(probabilities[class_id])
+            conflict_type = self.labels[class_id]
 
         gap = float(features["gap_minutes"])
         overlap = float(features["overlap_minutes"])
@@ -557,10 +583,204 @@ def recommendation_for(
             "Affecter un appareil disponible."
         )
 
+    if conflict_type == "AIRCRAFT_UNAVAILABLE":
+        return "Réaffecter le vol à un appareil opérationnel."
+
+    if conflict_type == "AIRCRAFT_MAINTENANCE":
+        return "Réaffecter l'appareil ou déplacer le créneau de maintenance après vérification technique."
+
+    if conflict_type == "DELAY_PROPAGATION":
+        return "Suivre l'heure réelle d'arrivée du vol entrant et préparer un appareil de réserve si la marge se réduit."
+
+    if conflict_type == "INVALID_TIME_WINDOW":
+        return "Corriger les horaires et vérifier les fuseaux locaux des aéroports."
+
     return (
         "Faire valider la rotation "
         "par le régulateur OCC."
     )
+
+
+def detect_operational_disruptions(
+    flights: list,
+    maintenance_slots: Optional[list] = None,
+) -> list[dict]:
+    """Apply deterministic operational rules before probabilistic pair scoring."""
+    conflicts = []
+    active_aircraft_statuses = {
+        "ACTIVE",
+        "ACTIF",
+        "AVAILABLE",
+        "DISPONIBLE",
+    }
+    inactive_maintenance_statuses = {
+        "CANCELLED",
+        "CANCELED",
+        "CANCELLE",
+        "ANNULÉ",
+        "ANNULE",
+        "COMPLETED",
+        "TERMINE",
+        "TERMINÉ",
+    }
+
+    aircraft_ids = {
+        get_aircraft_id(flight)
+        for flight in flights
+        if get_aircraft_id(flight)
+    }
+    aircraft_ids_missing_relation = {
+        get_aircraft_id(flight)
+        for flight in flights
+        if get_aircraft_id(flight) and getattr(flight, "aircraft", None) is None
+    }
+    aircraft_by_id = {
+        str(aircraft.refAircraft): aircraft
+        for aircraft in Aircraft.query.filter(
+            Aircraft.refAircraft.in_(aircraft_ids_missing_relation)
+        ).all()
+    } if aircraft_ids_missing_relation else {}
+
+    if maintenance_slots is None:
+        maintenance_slots = (
+            MaintenanceSlot.query.filter(
+                MaintenanceSlot.refAircraft.in_(aircraft_ids)
+            ).all()
+            if aircraft_ids
+            else []
+        )
+    slots_by_aircraft = defaultdict(list)
+    for slot in maintenance_slots:
+        if normalize_status(getattr(slot, "maintStatus", None)) not in inactive_maintenance_statuses:
+            slots_by_aircraft[str(slot.refAircraft)].append(slot)
+
+    by_aircraft = defaultdict(list)
+    for flight in flights:
+        departure = ensure_utc(getattr(flight, "departureTime", None))
+        arrival = ensure_utc(getattr(flight, "arrivalTime", None))
+        flight_payload_value = flight_payload(flight)
+
+        if not departure or not arrival or arrival <= departure:
+            conflicts.append({
+                "id": f"INVALID_TIME_WINDOW:{flight.refFlight}",
+                "type": "INVALID_TIME_WINDOW",
+                "severity": "CRITICAL",
+                "probability": 1.0,
+                "detector": "RULE",
+                "refAircraft": get_aircraft_id(flight),
+                "aircraftRegistration": get_aircraft_registration_from_flight(flight),
+                "flightA": flight_payload_value,
+                "flightB": None,
+                "overlapMinutes": 0,
+                "gapMinutes": None,
+                "blocking": True,
+                "reason": f"Le vol {flight.flightNumber} a une arrivée antérieure ou égale à son départ.",
+                "recommendation": recommendation_for("INVALID_TIME_WINDOW"),
+            })
+            continue
+
+        aircraft_id = get_aircraft_id(flight)
+        if not aircraft_id:
+            continue
+
+        aircraft = getattr(flight, "aircraft", None) or aircraft_by_id.get(aircraft_id)
+        aircraft_status = normalize_status(
+            getattr(aircraft, "aircraftStatus", None)
+        )
+        aircraft_label = (
+            getattr(aircraft, "registration", None)
+            or get_aircraft_registration_from_flight(flight)
+            or aircraft_id
+        )
+        if aircraft_status and aircraft_status not in active_aircraft_statuses:
+            conflicts.append({
+                "id": f"AIRCRAFT_UNAVAILABLE:{flight.refFlight}:{aircraft_id}",
+                "type": "AIRCRAFT_UNAVAILABLE",
+                "severity": "CRITICAL",
+                "probability": 1.0,
+                "detector": "RULE",
+                "refAircraft": aircraft_id,
+                "aircraftRegistration": aircraft_label,
+                "flightA": flight_payload_value,
+                "flightB": None,
+                "overlapMinutes": 0,
+                "gapMinutes": None,
+                "blocking": True,
+                "reason": (
+                    f"{flight.flightNumber} est programmé avec l'appareil "
+                    f"{aircraft_label}, dont le statut est « {aircraft_status} »."
+                ),
+                "recommendation": recommendation_for("AIRCRAFT_UNAVAILABLE"),
+            })
+
+        for slot in slots_by_aircraft.get(aircraft_id, []):
+            slot_start = ensure_utc(getattr(slot, "startTime", None))
+            slot_end = ensure_utc(getattr(slot, "endTime", None))
+            if not slot_start or not slot_end or slot_start >= arrival or slot_end <= departure:
+                continue
+            conflicts.append({
+                "id": f"AIRCRAFT_MAINTENANCE:{flight.refFlight}:{slot.refMaintSlot}",
+                "type": "AIRCRAFT_MAINTENANCE",
+                "severity": "CRITICAL",
+                "probability": 1.0,
+                "detector": "RULE",
+                "refAircraft": aircraft_id,
+                "aircraftRegistration": aircraft_label,
+                "flightA": flight_payload_value,
+                "flightB": None,
+                "overlapMinutes": max(
+                    0.0,
+                    (min(arrival, slot_end) - max(departure, slot_start)).total_seconds() / 60,
+                ),
+                "gapMinutes": None,
+                "blocking": True,
+                "reason": (
+                    f"{flight.flightNumber} chevauche une période de maintenance "
+                    f"de l'appareil {aircraft_label}."
+                ),
+                "recommendation": recommendation_for("AIRCRAFT_MAINTENANCE"),
+            })
+
+        by_aircraft[aircraft_id].append(flight)
+
+    for aircraft_id, aircraft_flights in by_aircraft.items():
+        aircraft_flights.sort(
+            key=lambda flight: ensure_utc(flight.departureTime)
+            or datetime.max.replace(tzinfo=timezone.utc)
+        )
+        for inbound, following in zip(aircraft_flights, aircraft_flights[1:]):
+            if not is_delayed(getattr(inbound, "flightStatus", None)):
+                continue
+            inbound_arrival = ensure_utc(inbound.arrivalTime)
+            following_departure = ensure_utc(following.departureTime)
+            if not inbound_arrival or not following_departure:
+                continue
+            gap_minutes = (following_departure - inbound_arrival).total_seconds() / 60
+            if MIN_TURNAROUND_MINUTES <= gap_minutes < MIN_TURNAROUND_MINUTES + 45:
+                registration = get_aircraft_registration_from_flight(inbound)
+                risk = 0.8 if gap_minutes < MIN_TURNAROUND_MINUTES + 15 else 0.65
+                conflicts.append({
+                    "id": f"DELAY_PROPAGATION:{inbound.refFlight}:{following.refFlight}",
+                    "type": "DELAY_PROPAGATION",
+                    "severity": "MEDIUM",
+                    "probability": risk,
+                    "detector": "RULE",
+                    "refAircraft": aircraft_id,
+                    "aircraftRegistration": registration,
+                    "flightA": flight_payload(inbound),
+                    "flightB": flight_payload(following),
+                    "overlapMinutes": 0,
+                    "gapMinutes": gap_minutes,
+                    "blocking": False,
+                    "reason": (
+                        f"{inbound.flightNumber} est signalé retardé. Le vol suivant "
+                        f"{following.flightNumber} ne dispose que de {round(gap_minutes)} min "
+                        "de marge planifiée ; un retard à l'arrivée peut se propager."
+                    ),
+                    "recommendation": recommendation_for("DELAY_PROPAGATION"),
+                })
+
+    return conflicts
 
 
 def detect_conflicts(
@@ -581,7 +801,7 @@ def detect_conflicts(
         )
     ]
 
-    conflicts = []
+    conflicts = detect_operational_disruptions(active_flights)
 
     # --------------------------------------------------------------
     # Vols sans appareil
@@ -1332,6 +1552,13 @@ def optimize_flights():
         processed_flights = set()
 
         for conflict in conflicts_before:
+            if conflict.get("type") not in {
+                "UNASSIGNED_AIRCRAFT",
+                "AIRCRAFT_OVERLAP",
+                "TURNAROUND_TOO_SHORT",
+                "AIRCRAFT_POSITIONING",
+            }:
+                continue
 
             # Vol sans appareil
             if (

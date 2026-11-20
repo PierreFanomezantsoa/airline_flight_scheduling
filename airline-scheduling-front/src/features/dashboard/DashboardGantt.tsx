@@ -153,8 +153,8 @@ const STATUS_STYLES: Record<FlightStatus, StatusStyle> = {
     label: 'Planifié',
     dot: 'bg-blue-500',
     badge: 'border-blue-200 bg-blue-50 text-blue-800',
-    border: 'border-l-emerald-500',
-    card: 'hover:border-emerald-200',
+    border: 'border-l-blue-500',
+    card: 'hover:border-blue-200',
   },
   Delayed: {
     label: 'Retardé',
@@ -179,10 +179,10 @@ const STATUS_STYLES: Record<FlightStatus, StatusStyle> = {
   },
   Effectué: {
     label: 'Effectué',
-    dot: 'bg-slate-400',
-    badge: 'border-slate-200 bg-slate-100 text-slate-600',
-    border: 'border-l-slate-400',
-    card: 'opacity-90 hover:opacity-100',
+    dot: 'bg-emerald-500',
+    badge: 'border-emerald-200 bg-emerald-50 text-emerald-700',
+    border: 'border-l-emerald-500',
+    card: 'hover:border-emerald-200',
   },
   Planifié: {
     label: 'Planifié',
@@ -228,10 +228,10 @@ const STATUS_STYLES: Record<FlightStatus, StatusStyle> = {
   },
   Completed: {
     label: 'Effectué',
-    dot: 'bg-slate-400',
-    badge: 'border-slate-200 bg-slate-100 text-slate-600',
-    border: 'border-l-slate-400',
-    card: 'opacity-90 hover:opacity-100',
+    dot: 'bg-emerald-500',
+    badge: 'border-emerald-200 bg-emerald-50 text-emerald-700',
+    border: 'border-l-emerald-500',
+    card: 'hover:border-emerald-200',
   },
 };
 
@@ -518,10 +518,10 @@ export const DashboardGantt: React.FC = () => {
       <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_296px] 2xl:grid-cols-[minmax(0,1fr)_310px]">
         <div className="min-w-0 space-y-4">
           <section aria-label="Indicateurs de la programmation" className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            <KpiCard label="Vols enregistrés" value={metrics.totalFlights} sub="Programme global" icon={<CalendarDays className="h-5 w-5" />} loading={isFetching && !flights.length} />
-            <KpiCard label="Vols effectués" value={metrics.effectueCount} sub="Opérations terminées" icon={<CheckCircle2 className="h-5 w-5" />} loading={isFetching && !flights.length} />
-            <KpiCard label="Vols retardés" value={metrics.delayedCount} sub="Suivi nécessaire" icon={<Clock className="h-5 w-5" />} loading={isFetching && !flights.length} />
-            <KpiCard label="Vols annulés" value={metrics.cancelledCount} sub="Opérations annulées" icon={<XCircle className="h-5 w-5" />} loading={isFetching && !flights.length} />
+            <KpiCard tone="blue" label="Vols enregistrés" value={metrics.totalFlights} sub="Programme global" icon={<CalendarDays className="h-5 w-5" />} loading={isFetching && !flights.length} />
+            <KpiCard tone="emerald" label="Vols effectués" value={metrics.effectueCount} sub="Opérations terminées" icon={<CheckCircle2 className="h-5 w-5" />} loading={isFetching && !flights.length} />
+            <KpiCard tone="amber" label="Vols retardés" value={metrics.delayedCount} sub="Suivi nécessaire" icon={<Clock className="h-5 w-5" />} loading={isFetching && !flights.length} />
+            <KpiCard tone="rose" label="Vols annulés" value={metrics.cancelledCount} sub="Opérations annulées" icon={<XCircle className="h-5 w-5" />} loading={isFetching && !flights.length} />
           </section>
 
           <section className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.16fr)_minmax(260px,.84fr)]">
@@ -671,21 +671,63 @@ export const DashboardGantt: React.FC = () => {
 };
 
 const KpiCard: React.FC<{
+  tone: 'blue' | 'emerald' | 'amber' | 'rose';
   label: string;
   value: number | string;
   sub: string;
   icon: React.ReactNode;
   loading?: boolean;
-}> = ({ label, value, sub, icon, loading = false }) => (
-  <article className="group flex min-h-[110px] min-w-0 items-center justify-between gap-3 rounded-lg border border-slate-200 border-t-2 border-t-blue-700 bg-white p-3.5 shadow-sm transition-colors hover:border-blue-300 sm:p-4">
+}> = ({ tone, label, value, sub, icon, loading = false }) => {
+  const toneStyles = {
+    blue: {
+      accent: '#1d4ed8',
+      iconBackground: '#eff6ff',
+      iconColor: '#1e40af',
+      skeleton: 'bg-blue-50',
+    },
+    emerald: {
+      accent: '#059669',
+      iconBackground: '#ecfdf5',
+      iconColor: '#047857',
+      skeleton: 'bg-emerald-50',
+    },
+    amber: {
+      accent: '#f59e0b',
+      iconBackground: '#fffbeb',
+      iconColor: '#b45309',
+      skeleton: 'bg-amber-50',
+    },
+    rose: {
+      accent: '#e11d48',
+      iconBackground: '#fff1f2',
+      iconColor: '#be123c',
+      skeleton: 'bg-rose-50',
+    },
+  }[tone];
+
+  return (
+  <article
+    className="group flex min-h-[110px] min-w-0 items-center justify-between gap-3 rounded-lg border border-slate-200 border-t-2 bg-white p-3.5 shadow-sm transition-colors hover:border-slate-300 sm:p-4"
+    style={{ borderTopColor: toneStyles.accent }}
+  >
     <div className="min-w-0">
       <p className="text-xs font-semibold leading-4 text-slate-600">{label}</p>
-      {loading ? <div className="mt-2 h-8 w-14 animate-pulse rounded bg-blue-50"/> : <p className="mt-2 text-[26px] font-bold tabular-nums tracking-tight text-slate-950">{value}</p>}
+      {loading ? <div className={`mt-2 h-8 w-14 animate-pulse rounded ${toneStyles.skeleton}`}/> : <p className="mt-2 text-[26px] font-bold tabular-nums tracking-tight text-slate-950">{value}</p>}
       <p className="mt-1 text-[11px] leading-4 text-slate-500">{sub}</p>
     </div>
-    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-800">{icon}</span>
+    <span
+      aria-hidden="true"
+      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg"
+      style={{
+        backgroundColor: toneStyles.iconBackground,
+        color: toneStyles.iconColor,
+      }}
+    >
+      {icon}
+    </span>
   </article>
-);
+  );
+};
 
 const AlertMessage: React.FC<{
   title: string;

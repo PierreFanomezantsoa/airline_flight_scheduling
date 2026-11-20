@@ -25,6 +25,10 @@ import {
 } from './dto/update-user.dto';
 
 import {
+  UpdateOwnProfileDto,
+} from './dto/update-own-profile.dto';
+
+import {
   User,
 } from './entities/user.entity';
 
@@ -641,6 +645,59 @@ export class UsersService {
     return this.toPublicUser(
       saved,
     );
+  }
+
+  async updateOwnProfile(
+    id: string,
+    dto: UpdateOwnProfileDto,
+  ): Promise<PublicUser> {
+    const user = await this.usersRepository
+      .createQueryBuilder('user')
+      .addSelect('user.passwordHash')
+      .where('user.refUser = :id', { id })
+      .getOne();
+
+    if (!user) {
+      throw new NotFoundException(`Utilisateur "${id}" introuvable.`);
+    }
+
+    const email = normalizeEmail(dto.email);
+    const userName = dto.userName.trim();
+    const emailChanged = email !== normalizeEmail(user.email);
+
+    if (!userName) {
+      throw new BadRequestException('Le nom ne peut pas être vide.');
+    }
+
+    if (dto.newPassword !== undefined || emailChanged) {
+      if (!dto.currentPassword) {
+        throw new BadRequestException(
+          'Le mot de passe actuel est obligatoire pour modifier l’e-mail ou le mot de passe.',
+        );
+      }
+
+      const passwordMatches = await bcrypt.compare(
+        dto.currentPassword,
+        user.passwordHash,
+      );
+      if (!passwordMatches) {
+        throw new BadRequestException('Le mot de passe actuel est incorrect.');
+      }
+    }
+
+    if (emailChanged) {
+      await this.assertEmailAvailable(email, id);
+      user.email = email;
+    }
+
+    user.userName = userName;
+
+    if (dto.newPassword !== undefined) {
+      user.passwordHash = await bcrypt.hash(dto.newPassword, 12);
+    }
+
+    const saved = await this.usersRepository.save(user);
+    return this.toPublicUser(saved);
   }
 
   // ===========================================================================

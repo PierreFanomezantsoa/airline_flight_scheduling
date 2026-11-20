@@ -18,6 +18,7 @@ import { SessionUser } from '../auth/interfaces/session-user.interface';
 
 import { CreateUserDto } from './dto/create-user.dto';
 import { RejectUserDto } from './dto/reject-user.dto';
+import { UpdateOwnProfileDto } from './dto/update-own-profile.dto';
 
 import { UserRole } from './enums/user-role.enum';
 import { UsersService } from './users.service';
@@ -205,6 +206,18 @@ export class UsersController {
     id: string,
   ) {
     return this.usersService.setPending(id);
+  }
+
+  @Patch('me/profile')
+  @UseGuards(SessionAuthGuard)
+  updateOwnProfile(
+    @Req() request: AuthenticatedRequest,
+    @Body() dto: UpdateOwnProfileDto,
+  ) {
+    return this.usersService.updateOwnProfile(
+      request.user.refUser,
+      dto,
+    );
   }
 
   /**

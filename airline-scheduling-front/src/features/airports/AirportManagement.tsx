@@ -832,7 +832,7 @@ export function AirportManagement() {
               <form onSubmit={handleSubmit} className="space-y-4 px-6 py-5">
                 {!editingAirport && (
                   <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                    Code IATA
+                    Code IATA <span aria-hidden="true" className="text-rose-600">*</span>
                     <input
                       required
                       minLength={3}
@@ -852,7 +852,7 @@ export function AirportManagement() {
                 )}
 
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                  Nom de l'aéroport
+                  Nom de l'aéroport <span aria-hidden="true" className="text-rose-600">*</span>
                   <input
                     required
                     minLength={2}
@@ -867,7 +867,7 @@ export function AirportManagement() {
                 </label>
 
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                  Fuseau horaire IANA
+                  Fuseau horaire IANA <span aria-hidden="true" className="text-rose-600">*</span>
                   <input
                     required
                     minLength={3}
@@ -883,10 +883,7 @@ export function AirportManagement() {
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                    Ville{' '}
-                    <span className="font-medium normal-case text-slate-400">
-                      (facultatif)
-                    </span>
+                    Ville
                     <input
                       maxLength={80}
                       value={form.city}
@@ -898,10 +895,7 @@ export function AirportManagement() {
                     />
                   </label>
                   <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                    Pays{' '}
-                    <span className="font-medium normal-case text-slate-400">
-                      (facultatif)
-                    </span>
+                    Pays
                     <input
                       maxLength={80}
                       value={form.country}

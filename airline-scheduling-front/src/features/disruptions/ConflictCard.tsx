@@ -76,6 +76,11 @@ function getConflictTypeLabel(type: string): string {
     case 'AIRCRAFT_OVERLAP': return 'Chevauchement appareil';
     case 'TURNAROUND_TOO_SHORT': return 'Turnaround insuffisant';
     case 'AIRCRAFT_POSITIONING': return 'Positionnement incompatible';
+    case 'AIRCRAFT_UNAVAILABLE': return 'Appareil indisponible';
+    case 'AIRCRAFT_MAINTENANCE': return 'Maintenance en conflit';
+    case 'INVALID_TIME_WINDOW': return 'Horaires incohérents';
+    case 'DELAY_PROPAGATION': return 'Risque de propagation du retard';
+    case 'WEATHER_DISRUPTION': return 'Risque météo opérationnel';
     case 'ML_CONFLICT_RISK': return 'Risque de conflit';
     default:
       // Capitalise la 1ère lettre de chaque mot
@@ -87,12 +92,16 @@ function getConflictTypeLabel(type: string): string {
 }
 
 function getDetectorLabel(detector: string): string {
+  if (normalizeText(detector) === 'WEATHER_AI') return 'Prévision météo IA';
   return normalizeText(detector) === 'RULE'
     ? 'Règle métier'
     : 'Détection prédictive';
 }
 
 function getDetectorStyle(detector: string): string {
+  if (normalizeText(detector) === 'WEATHER_AI') {
+    return 'border-cyan-200 bg-cyan-50 text-cyan-700';
+  }
   return normalizeText(detector) === 'RULE'
     ? 'border-sky-200 bg-sky-50 text-sky-700'
     : 'border-violet-200 bg-violet-50 text-violet-700';
@@ -202,7 +211,11 @@ const ConflictCard: FC<ConflictCardProps> = ({ conflict }) => {
               {formatProbability(probability)}
             </p>
             <span className="mt-1 block text-[9px] font-bold uppercase tracking-wide text-slate-400">
-              Confiance
+              {['DELAY_PROPAGATION', 'WEATHER_DISRUPTION'].includes(
+                normalizeText(conflict.type),
+              )
+                ? 'Risque estimé'
+                : 'Confiance'}
             </span>
           </div>
         </div>

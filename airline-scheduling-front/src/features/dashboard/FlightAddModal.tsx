@@ -812,6 +812,7 @@ export const FlightAddModal: React.FC<FlightAddModalProps> = ({
   const [weatherPreview, setWeatherPreview] = useState<WeatherAIPreview | null>(null);
   const [isWeatherChecking, setIsWeatherChecking] = useState(false);
   const [weatherPreviewError, setWeatherPreviewError] = useState<string | null>(null);
+  const [showWeatherDetails, setShowWeatherDetails] = useState(false);
 
   const isEdition = Boolean(initialData);
 
@@ -867,6 +868,7 @@ export const FlightAddModal: React.FC<FlightAddModalProps> = ({
 
     setWeatherPreview(null);
     setWeatherPreviewError(null);
+    setShowWeatherDetails(false);
     setIsWeatherChecking(false);
     setFlightAvailabilityError(null);
     setTimeZoneError(null);
@@ -1649,13 +1651,13 @@ export const FlightAddModal: React.FC<FlightAddModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
       <div
-        className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+        className="flex max-h-[calc(100dvh-1rem)] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl sm:max-h-[calc(100dvh-2rem)]"
         role="dialog"
         aria-modal="true"
         aria-labelledby="flight-modal-title"
       >
         {/* HEADER */}
-        <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-6 py-4">
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-4 py-3 sm:px-5">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
               <Plane className="h-4 w-4 rotate-45" />
@@ -1685,8 +1687,9 @@ export const FlightAddModal: React.FC<FlightAddModalProps> = ({
 
         {/* FORM */}
         <form
+          id="flight-add-form"
           onSubmit={handleSubmit}
-          className="flex-1 space-y-4 overflow-y-auto p-6 text-xs"
+          className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 text-xs sm:p-5"
         >
           {/* FLIGHT NUMBER */}
           <div>
@@ -2250,25 +2253,35 @@ export const FlightAddModal: React.FC<FlightAddModalProps> = ({
                           </span>
                         </div>
 
-                        <div className="mt-2 rounded-lg border border-white/70 bg-white/70 p-2.5">
+                        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/70 bg-white/70 px-2.5 py-2">
                           <span className="text-[8px] font-black uppercase tracking-wide opacity-60">
                             Recommandation OCC
+                            <span className="ml-2 text-[10px] normal-case text-slate-800">
+                              {weatherPreview.recommendedActionLabel || 'Surveillance météo'}
+                            </span>
                           </span>
-                          <p className="mt-0.5 text-[10px] font-black leading-5">
-                            {weatherPreview.recommendedActionLabel || 'Surveillance météo'}
-                          </p>
-                          <p className="mt-1 text-[9px] font-semibold leading-4 opacity-80">
-                            {weatherPreview.explanation || 'Évaluation météo disponible.'}
-                          </p>
-                          {weatherPreview.dataAvailable === false &&
-                            (weatherPreview.departure?.error || weatherPreview.arrival?.error) && (
-                              <p className="mt-1 text-[9px] font-medium leading-4 text-slate-600">
-                                Détail :{' '}
-                                {weatherPreview.departure?.error || weatherPreview.arrival?.error}
-                              </p>
-                            )}
+                          <button
+                            type="button"
+                            aria-expanded={showWeatherDetails}
+                            onClick={() => setShowWeatherDetails((expanded) => !expanded)}
+                            className="text-[9px] font-bold text-blue-700 hover:text-blue-900"
+                          >
+                            {showWeatherDetails ? 'Masquer détails' : 'Détails météo'}
+                          </button>
                         </div>
 
+                        {showWeatherDetails && (
+                          <>
+                            <p className="mt-2 text-[9px] font-semibold leading-4 opacity-80">
+                              {weatherPreview.explanation || 'Évaluation météo disponible.'}
+                            </p>
+                            {weatherPreview.dataAvailable === false &&
+                              (weatherPreview.departure?.error || weatherPreview.arrival?.error) && (
+                                <p className="mt-1 text-[9px] font-medium leading-4 text-slate-600">
+                                  Détail :{' '}
+                                  {weatherPreview.departure?.error || weatherPreview.arrival?.error}
+                                </p>
+                              )}
                         <div className="mt-2 grid grid-cols-2 gap-2">
                           <div className="rounded-lg border border-white/70 bg-white/60 p-2">
                             <span className="block text-[8px] font-black uppercase opacity-60">
@@ -2348,6 +2361,8 @@ export const FlightAddModal: React.FC<FlightAddModalProps> = ({
                             )}
                           </p>
                         )}
+                          </>
+                        )}
                       </>
                     ) : weatherPreviewError ? (
                       <>
@@ -2369,7 +2384,7 @@ export const FlightAddModal: React.FC<FlightAddModalProps> = ({
             )}
 
           {/* ACTIONS */}
-          <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-4">
+          <div className="sticky bottom-0 flex items-center justify-end gap-2 border-t border-slate-100 bg-white/95 pt-3 pb-1 backdrop-blur">
             <button
               type="button"
               onClick={onClose}

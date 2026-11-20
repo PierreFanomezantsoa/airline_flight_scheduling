@@ -13,6 +13,7 @@ import {
   Menu,
   MapPin,
   Plane,
+  Settings,
   User,
   UserCog,
   Users,
@@ -33,7 +34,8 @@ export type ActiveScreen =
   | 'crew'
   | 'maintenance'
   | 'optimization'
-  | 'help';
+  | 'help'
+  | 'profile';
 
 type LucideComponent = React.ForwardRefExoticComponent<
   Omit<LucideProps, 'ref'> & React.RefAttributes<SVGSVGElement>
@@ -135,24 +137,24 @@ const MENU_SECTIONS: MenuSection[] = [
 const allowedScreens: Record<AvailableRoles, ActiveScreen[]> = {
   Admin: [
     'dashboard', 'users', 'scheduling', 'aircraft', 'airports', 'flights',
-    'flight-history', 'crew', 'maintenance', 'optimization', 'help',
+    'flight-history', 'crew', 'maintenance', 'optimization', 'help', 'profile',
   ],
   Planificateur: [
     'dashboard', 'scheduling', 'aircraft', 'airports', 'flights',
-    'flight-history', 'crew', 'optimization', 'help',
+    'flight-history', 'crew', 'optimization', 'help', 'profile',
   ],
   Regulator: [
     'dashboard', 'scheduling', 'airports', 'flights', 'flight-history',
-    'crew', 'optimization', 'help',
+    'crew', 'optimization', 'help', 'profile',
   ],
-  Crew_Member: ['dashboard', 'flights', 'flight-history', 'crew', 'help'],
+  Crew_Member: ['dashboard', 'flights', 'flight-history', 'crew', 'help', 'profile'],
   Maintenance_Engineer: [
     'dashboard', 'scheduling', 'aircraft', 'maintenance',
-    'optimization', 'help',
+    'optimization', 'help', 'profile',
   ],
   Product_Owner: [
     'dashboard', 'scheduling', 'aircraft', 'flight-history',
-    'maintenance', 'optimization', 'help',
+    'maintenance', 'optimization', 'help', 'profile',
   ],
 };
 
@@ -534,6 +536,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </div>
             </div>
             <div className="p-2.5">
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setIsMobileProfileOpen(false);
+                  setActiveScreen('profile');
+                }}
+                className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-[13px] font-semibold text-slate-700 outline-none transition hover:bg-slate-50 active:bg-slate-100 focus-visible:ring-2 focus-visible:ring-emerald-500/30"
+              >
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
+                  <Settings className="h-4 w-4" />
+                </span>
+                <span className="flex-1">Paramètres du profil</span>
+                <ChevronDown className="h-3.5 w-3.5 -rotate-90 text-slate-400" />
+              </button>
               <button
                 type="button"
                 role="menuitem"

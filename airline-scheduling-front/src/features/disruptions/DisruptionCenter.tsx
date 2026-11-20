@@ -33,6 +33,7 @@ import { pythonRequestJson } from '../Api/apiService';
 
 const CONFLICTS_ENDPOINT = '/flights/conflicts';
 const OPTIMIZE_ENDPOINT = '/flights/optimize';
+const WEATHER_ALERTS_ENDPOINT = '/flights/weather-alerts?horizonHours=24';
 
 /* ============================================================
  * TYPES
@@ -50,6 +51,10 @@ export type ScheduleConflictType =
   | 'AIRCRAFT_OVERLAP'
   | 'TURNAROUND_TOO_SHORT'
   | 'AIRCRAFT_POSITIONING'
+  | 'AIRCRAFT_UNAVAILABLE'
+  | 'AIRCRAFT_MAINTENANCE'
+  | 'INVALID_TIME_WINDOW'
+  | 'DELAY_PROPAGATION'
   | 'ML_CONFLICT_RISK'
   | string;
 
@@ -63,6 +68,50 @@ export interface ConflictFlight {
   status?: string | null;
   refAircraft?: string | null;
   aircraftRegistration?: string | null;
+}
+
+function mapWeatherAlert(alert: WeatherAlert): MLConflict | null {
+  const weather = alert.weatherAI;
+  if (!weather) return null;
+
+  const rawScore = weather.advisoryScore ?? weather.score;
+  const score = Number(rawScore);
+  const probability =
+    rawScore !== null && rawScore !== undefined && Number.isFinite(score)
+      ? clampProbability(score)
+      : 0.5;
+  const riskLevel = normalizeText(weather.riskLevel);
+  const severity: ConflictSeverity =
+    riskLevel === 'EXTREME' || riskLevel === 'SEVERE'
+      ? 'CRITICAL'
+      : riskLevel === 'HIGH'
+        ? 'HIGH'
+        : 'MEDIUM';
+  const explanation = weather.dataAvailable === false
+    ? 'Les données météo ne sont pas disponibles ; une vérification OCC est nécessaire.'
+    : weather.explanation || `Risque météo ${weather.riskLabel || weather.riskLevel || 'à surveiller'}.`;
+
+  return {
+    id: `WEATHER_DISRUPTION:${alert.refFlight}`,
+    type: 'WEATHER_DISRUPTION',
+    severity,
+    probability,
+    detector: 'WEATHER_AI',
+    refAircraft: null,
+    aircraftRegistration: null,
+    flightA: {
+      refFlight: alert.refFlight,
+      flightNumber: alert.flightNumber,
+      depAirportCode: alert.origin,
+      arrAirportCode: alert.destination,
+      departureTime: alert.departure,
+      status: alert.flightStatus,
+    },
+    reason: explanation,
+    recommendation:
+      weather.recommendedActionLabel ||
+      'Surveiller les conditions aux aéroports de départ et d’arrivée ; aucune modification automatique du vol.',
+  };
 }
 
 export interface MLConflict {
@@ -79,6 +128,30 @@ export interface MLConflict {
   gapMinutes?: number | null;
   reason: string;
   recommendation: string;
+  blocking?: boolean;
+}
+
+interface WeatherAlert {
+  refFlight: string;
+  flightNumber?: string | null;
+  origin?: string | null;
+  destination?: string | null;
+  departure?: string | null;
+  flightStatus?: string | null;
+  weatherAI?: {
+    score?: number | null;
+    advisoryScore?: number | null;
+    riskLevel?: string | null;
+    riskLabel?: string | null;
+    dataAvailable?: boolean;
+    explanation?: string | null;
+    recommendedActionLabel?: string | null;
+  };
+}
+
+interface WeatherAlertsResponse {
+  generatedAt?: string;
+  alerts?: WeatherAlert[];
 }
 
 interface ConflictModelInfo {
@@ -204,6 +277,11 @@ function getConflictTypeLabel(type: ScheduleConflictType): string {
     case 'AIRCRAFT_OVERLAP': return 'Chevauchement appareil';
     case 'TURNAROUND_TOO_SHORT': return 'Turnaround insuffisant';
     case 'AIRCRAFT_POSITIONING': return 'Positionnement incompatible';
+    case 'AIRCRAFT_UNAVAILABLE': return 'Appareil indisponible';
+    case 'AIRCRAFT_MAINTENANCE': return 'Maintenance en conflit';
+    case 'INVALID_TIME_WINDOW': return 'Horaires incohérents';
+    case 'DELAY_PROPAGATION': return 'Risque de propagation du retard';
+    case 'WEATHER_DISRUPTION': return 'Risque météo opérationnel';
     case 'ML_CONFLICT_RISK':
     case 'XGBOOST_CONFLICT': return 'Risque de conflit';
     default:
@@ -215,12 +293,16 @@ function getConflictTypeLabel(type: ScheduleConflictType): string {
 }
 
 function getDetectorLabel(detector: ConflictDetector): string {
+  if (normalizeText(detector) === 'WEATHER_AI') return 'Prévision météo IA';
   return normalizeText(detector) === 'RULE'
     ? 'Règle métier'
     : 'Détection prédictive';
 }
 
 function getDetectorStyle(detector: ConflictDetector): string {
+  if (normalizeText(detector) === 'WEATHER_AI') {
+    return 'border-cyan-200 bg-cyan-50 text-cyan-700';
+  }
   return normalizeText(detector) === 'RULE'
     ? 'border-sky-200 bg-sky-50 text-sky-700'
     : 'border-violet-200 bg-violet-50 text-violet-700';
@@ -317,6 +399,7 @@ export const DisruptionCenter: React.FC = () => {
   const [refreshing, setRefreshing] = useState(false);
   const [optimizing, setOptimizing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [weatherWarning, setWeatherWarning] = useState<string | null>(null);
   const [message, setMessage] = useState<MessageState | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedSeverity, setSelectedSeverity] = useState('ALL');
@@ -329,10 +412,17 @@ export const DisruptionCenter: React.FC = () => {
   const loadConflicts = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
     try {
-      const payload = await pythonRequestJson<ConflictsResponse>(
-        CONFLICTS_ENDPOINT,
-      );
+      const [payload, weatherPayload] = await Promise.all([
+        pythonRequestJson<ConflictsResponse>(CONFLICTS_ENDPOINT),
+        pythonRequestJson<WeatherAlertsResponse>(WEATHER_ALERTS_ENDPOINT).catch(
+          () => null,
+        ),
+      ]);
       const nextConflicts = Array.isArray(payload.conflicts) ? payload.conflicts : [];
+      const weatherConflicts = (weatherPayload?.alerts ?? [])
+        .map(mapWeatherAlert)
+        .filter((conflict): conflict is MLConflict => conflict !== null);
+      nextConflicts.push(...weatherConflicts);
       nextConflicts.sort((first, second) => {
         const severityDifference =
           getSeverityRank(second.severity) - getSeverityRank(first.severity);
@@ -344,6 +434,11 @@ export const DisruptionCenter: React.FC = () => {
       });
       setConflicts(nextConflicts);
       setModel(payload.model ?? null);
+      setWeatherWarning(
+        weatherPayload
+          ? null
+          : 'Les alertes météo ne sont pas disponibles ; les conflits de ressources restent consultables.',
+      );
       setError(null);
     } catch (currentError: unknown) {
       setError(
@@ -604,6 +699,15 @@ export const DisruptionCenter: React.FC = () => {
 
           </div>
         </header>
+
+        {weatherWarning && (
+          <div
+            role="status"
+            className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-800"
+          >
+            {weatherWarning}
+          </div>
+        )}
 
         {/* MESSAGE */}
         {message && (
