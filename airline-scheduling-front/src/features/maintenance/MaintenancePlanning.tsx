@@ -30,6 +30,7 @@ import { Skeleton } from '../../components/Skeleton';
 
 import { fleetService } from '../fleet/fleetService';
 import type { Aircraft } from '../fleet/fleetService';
+import { SearchableDropdown } from '../crew/SearchableDropdown';
 
 import { maintenanceService } from './maintenanceService';
 import type { MaintenanceSlot } from './maintenanceService';
@@ -80,9 +81,6 @@ const BTN_PRIMARY =
 
 const BTN_SECONDARY =
   'inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50';
-
-const BTN_GHOST =
-  'inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-medium text-slate-600 transition hover:bg-slate-100';
 
 const LABEL = 'text-xs font-medium text-slate-500';
 
@@ -284,7 +282,6 @@ export const MaintenancePlanning: React.FC = () => {
   const [slots, setSlots] = useState<MaintenanceSlot[]>([]);
   const [aircrafts, setAircrafts] = useState<AircraftLike[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
-  const [fleetRefreshing, setFleetRefreshing] = useState(false);
 
   const [selectedAircraftId, setSelectedAircraftId] = useState<string>('');
   const [maintType, setMaintenanceType] =
@@ -374,18 +371,6 @@ export const MaintenancePlanning: React.FC = () => {
     }
   }, [showToast]);
 
-  const refreshFleet = useCallback(async () => {
-    try {
-      setFleetRefreshing(true);
-      const data = await fleetService.getAircrafts();
-      setAircrafts(data as AircraftLike[]);
-    } catch (error: unknown) {
-      showToast(getApiErrorMessage(error), 'error');
-    } finally {
-      setFleetRefreshing(false);
-    }
-  }, [showToast]);
-
   useEffect(() => {
     void loadData();
   }, [loadData]);
@@ -444,6 +429,38 @@ export const MaintenancePlanning: React.FC = () => {
   const otherAircrafts = useMemo(
     () => selectableAircrafts.filter((a) => !isMaintenanceAircraft(a)),
     [selectableAircrafts],
+  );
+
+  const aircraftDropdownOptions = useMemo(
+    () => [
+      ...maintenanceAircrafts.map((aircraft) => {
+        const registration = getAircraftRegistration(aircraft);
+        const model = getAircraftModel(aircraft);
+
+        return {
+          value: aircraft.refAircraft,
+          label: registration,
+          selectedLabel: `${registration} — ${model}`,
+          description: model,
+          group: 'Maintenance requise',
+          searchText: `${registration} ${model}`,
+        };
+      }),
+      ...otherAircrafts.map((aircraft) => {
+        const registration = getAircraftRegistration(aircraft);
+        const model = getAircraftModel(aircraft);
+
+        return {
+          value: aircraft.refAircraft,
+          label: registration,
+          selectedLabel: `${registration} — ${model}`,
+          description: model,
+          group: 'Autres appareils',
+          searchText: `${registration} ${model}`,
+        };
+      }),
+    ],
+    [maintenanceAircrafts, otherAircrafts],
   );
 
   const pendingReviewSlots = useMemo(
@@ -858,11 +875,11 @@ export const MaintenancePlanning: React.FC = () => {
         <button
           type="button"
           onClick={() => void loadData()}
-          disabled={fleetRefreshing}
+          disabled={loading}
           className={BTN_SECONDARY}
         >
           <RefreshCw
-            className={`h-4 w-4 ${fleetRefreshing ? 'animate-spin' : ''}`}
+            className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`}
           />
           Actualiser
         </button>
@@ -917,19 +934,6 @@ export const MaintenancePlanning: React.FC = () => {
               </p>
             </div>
 
-            <button
-              type="button"
-              onClick={() => void refreshFleet()}
-              disabled={fleetRefreshing}
-              className={BTN_GHOST}
-            >
-              <RefreshCw
-                className={`h-3.5 w-3.5 ${
-                  fleetRefreshing ? 'animate-spin' : ''
-                }`}
-              />
-              Synchroniser
-            </button>
           </div>
 
           {/* SYNTHÈSE DES MAINTENANCES — intégrée au bloc des appareils */}
@@ -1217,37 +1221,28 @@ export const MaintenancePlanning: React.FC = () => {
               className="space-y-4 p-5"
             >
               <div>
-                <label className={LABEL}>Appareil</label>
-                <select
-                  value={selectedAircraftId}
-                  onChange={(e) => setSelectedAircraftId(e.target.value)}
-                  required
-                  className={`${INPUT} mt-1.5 h-10`}
+                <label
+                  htmlFor="maintenance-aircraft"
+                  className="text-sm font-medium text-slate-500"
                 >
-                  {maintenanceAircrafts.length > 0 && (
-                    <optgroup label="Maintenance requise">
-                      {maintenanceAircrafts.map((aircraft) => (
-                        <option key={aircraft.refAircraft} value={aircraft.refAircraft}>
-                          {getAircraftRegistration(aircraft)} —{' '}
-                          {getAircraftModel(aircraft)}
-                        </option>
-                      ))}
-                    </optgroup>
-                  )}
-                  {otherAircrafts.length > 0 && (
-                    <optgroup label="Autres appareils">
-                      {otherAircrafts.map((aircraft) => (
-                        <option key={aircraft.refAircraft} value={aircraft.refAircraft}>
-                          {getAircraftRegistration(aircraft)} —{' '}
-                          {getAircraftModel(aircraft)}
-                        </option>
-                      ))}
-                    </optgroup>
-                  )}
-                  {selectableAircrafts.length === 0 && (
-                    <option value="">Aucun appareil disponible</option>
-                  )}
-                </select>
+                  Appareil
+                </label>
+                <SearchableDropdown
+                  id="maintenance-aircraft"
+                  label="Appareil"
+                  value={selectedAircraftId}
+                  placeholder={
+                    selectableAircrafts.length === 0
+                      ? 'Aucun appareil disponible'
+                      : 'Sélectionner un appareil'
+                  }
+                  searchPlaceholder="Rechercher un appareil..."
+                  onChange={setSelectedAircraftId}
+                  options={aircraftDropdownOptions}
+                  disabled={selectableAircrafts.length === 0}
+                  icon={<Plane className="h-4 w-4 shrink-0 text-slate-400" />}
+                  accent="blue"
+                />
               </div>
 
               <div>

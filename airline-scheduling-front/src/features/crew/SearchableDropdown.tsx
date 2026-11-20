@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Check, ChevronDown, Search } from 'lucide-react';
 import { createPortal } from 'react-dom';
@@ -6,7 +6,9 @@ import { createPortal } from 'react-dom';
 export interface SearchableDropdownOption {
   value: string;
   label: string;
+  selectedLabel?: string;
   description?: string;
+  group?: string;
   searchText?: string;
   disabled?: boolean;
 }
@@ -22,6 +24,7 @@ interface SearchableDropdownProps {
   disabled?: boolean;
   icon?: ReactNode;
   transparent?: boolean;
+  accent?: 'blue' | 'emerald';
 }
 
 const normalizeSearchText = (value: string) =>
@@ -41,6 +44,7 @@ export const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
   disabled = false,
   icon,
   transparent = false,
+  accent = 'emerald',
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -51,6 +55,19 @@ export const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
     top: number; left: number; width: number; maxHeight: number;
   }>({ top: 0, left: 0, width: 280, maxHeight: 320 });
   const listboxId = `${id}-options`;
+  const accentClasses = accent === 'blue'
+    ? {
+        trigger: 'focus:border-blue-500 focus:ring-blue-500/10',
+        search: 'focus:border-blue-500 focus:ring-blue-100',
+        option: 'hover:bg-blue-50 focus:bg-blue-50',
+        selected: 'text-blue-600',
+      }
+    : {
+        trigger: 'focus:border-emerald-500 focus:ring-emerald-500/10',
+        search: 'focus:border-emerald-500 focus:ring-emerald-100',
+        option: 'hover:bg-emerald-50 focus:bg-emerald-50',
+        selected: 'text-emerald-600',
+      };
   const selectedOption = options.find(option => option.value === value);
   const filteredOptions = useMemo(() => {
     const normalizedQuery = normalizeSearchText(query.trim());
@@ -58,7 +75,7 @@ export const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
 
     return options.filter(option =>
       normalizeSearchText(
-        [option.label, option.description, option.searchText].filter(Boolean).join(' '),
+        [option.label, option.description, option.group, option.searchText].filter(Boolean).join(' '),
       ).includes(normalizedQuery),
     );
   }, [options, query]);
@@ -139,13 +156,13 @@ export const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
           setIsOpen(open => !open);
           setQuery('');
         }}
-        className={`flex h-10 w-full min-w-0 items-center gap-2 rounded-xl border border-slate-200 px-3 text-left text-[13px] font-medium text-slate-700 outline-none transition hover:border-slate-300 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 disabled:cursor-not-allowed disabled:opacity-60 ${
+        className={`flex h-10 w-full min-w-0 items-center gap-2 rounded-xl border border-slate-200 px-3 text-left text-[13px] font-medium text-slate-700 outline-none transition hover:border-slate-300 ${accentClasses.trigger} focus:ring-4 disabled:cursor-not-allowed disabled:opacity-60 ${
           transparent ? 'bg-transparent disabled:bg-transparent' : 'bg-white disabled:bg-slate-50'
         }`}
       >
         {icon}
         <span className={`min-w-0 flex-1 truncate ${selectedOption ? '' : 'text-slate-400'}`}>
-          {selectedOption?.label ?? placeholder}
+          {selectedOption?.selectedLabel ?? selectedOption?.label ?? placeholder}
         </span>
         <ChevronDown
           className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${isOpen ? 'rotate-180' : ''}`}
@@ -168,40 +185,49 @@ export const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
                 onChange={event => setQuery(event.target.value)}
                 placeholder={searchPlaceholder}
                 aria-label={searchPlaceholder}
-                className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-xs text-slate-800 outline-none placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+                className={`h-10 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-xs text-slate-800 outline-none placeholder:text-slate-400 ${accentClasses.search} focus:ring-2`}
               />
             </div>
           </div>
           <div id={listboxId} role="listbox" aria-label={label} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
             {filteredOptions.length ? (
-              filteredOptions.map(option => (
-                <button
-                  key={option.value}
-                  type="button"
-                  role="option"
-                  aria-selected={option.value === value}
-                  disabled={option.disabled}
-                  onClick={() => {
-                    onChange(option.value);
-                    setIsOpen(false);
-                    setQuery('');
-                  }}
-                  className="flex w-full items-center gap-2 border-b border-slate-100 px-3.5 py-2.5 text-left last:border-0 hover:bg-emerald-50 focus:bg-emerald-50 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold text-slate-800">
-                      {option.label}
-                    </span>
-                    {option.description && (
-                      <span className="mt-0.5 block truncate text-[11px] text-slate-500">
-                        {option.description}
-                      </span>
-                    )}
-                  </span>
-                  {option.value === value && (
-                    <Check className="h-4 w-4 shrink-0 text-emerald-600" />
+              filteredOptions.map((option, index) => (
+                <Fragment key={option.value}>
+                  {option.group && option.group !== filteredOptions[index - 1]?.group && (
+                    <div
+                      role="presentation"
+                      className="border-b border-slate-100 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700"
+                    >
+                      {option.group}
+                    </div>
                   )}
-                </button>
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={option.value === value}
+                    disabled={option.disabled}
+                    onClick={() => {
+                      onChange(option.value);
+                      setIsOpen(false);
+                      setQuery('');
+                    }}
+                    className={`flex w-full items-center gap-2 border-b border-slate-100 px-3.5 py-2.5 text-left last:border-0 ${accentClasses.option} focus:outline-none disabled:cursor-not-allowed disabled:opacity-50`}
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-semibold text-slate-800">
+                        {option.label}
+                      </span>
+                      {option.description && (
+                        <span className="mt-0.5 block truncate text-[11px] text-slate-500">
+                          {option.description}
+                        </span>
+                      )}
+                    </span>
+                    {option.value === value && (
+                      <Check className={`h-4 w-4 shrink-0 ${accentClasses.selected}`} />
+                    )}
+                  </button>
+                </Fragment>
               ))
             ) : (
               <p className="px-3.5 py-4 text-center text-xs text-slate-500">
