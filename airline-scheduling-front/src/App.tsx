@@ -10,7 +10,7 @@ import {
 
 import type { ReactNode } from 'react';
 
-import { ChevronDown, LoaderCircle, LogOut, Mail, Settings, ShieldCheck, User } from 'lucide-react';
+import { ChevronDown, LogOut, Mail, Settings, ShieldCheck, User } from 'lucide-react';
 
 // =============================================================================
 // DASHBOARD
@@ -111,9 +111,6 @@ const STORAGE_KEYS = {
   ACTIVE_SCREEN: 'airline.activeScreen',
   SESSION: 'airline.session',
 } as const;
-
-// Animation courte de sortie : 1,8 s, donc largement sous la limite de 5 s.
-const LOGOUT_ANIMATION_MS = 1800;
 
 // =============================================================================
 // AUTORISATIONS PAR RÔLE
@@ -312,7 +309,6 @@ const UserAvatar: React.FC<UserAvatarProps> = ({ user, size }) => {
 
 function App() {
   const profileMenuRef = useRef<HTMLDivElement>(null);
-  const logoutTimerRef = useRef<number | null>(null);
 
   const initialSession = useMemo(() => getAuthSession(), []);
 
@@ -354,9 +350,6 @@ function App() {
 
   /** Modal de confirmation de déconnexion */
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
-
-  /** Affiche l'animation de fermeture de session. */
-  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   const isAuthenticated = user !== null;
 
@@ -504,38 +497,17 @@ function App() {
   }, []);
 
   const closeLogoutModal = useCallback(() => {
-    if (isLoggingOut) return;
     setIsLogoutModalOpen(false);
-  }, [isLoggingOut]);
+  }, []);
 
   const confirmLogout = useCallback(() => {
-    if (isLoggingOut) return;
-
-    setIsLoggingOut(true);
     setIsProfileMenuOpen(false);
-
-    if (logoutTimerRef.current !== null) {
-      window.clearTimeout(logoutTimerRef.current);
-    }
-
-    logoutTimerRef.current = window.setTimeout(() => {
-      clearAuthSession();
-      localStorage.removeItem(STORAGE_KEYS.ACTIVE_SCREEN);
-      setUser(null);
-      setActiveScreenState('dashboard');
-      setAuthenticationPage('user');
-      setIsLogoutModalOpen(false);
-      setIsLoggingOut(false);
-      logoutTimerRef.current = null;
-    }, LOGOUT_ANIMATION_MS);
-  }, [isLoggingOut]);
-
-  useEffect(() => {
-    return () => {
-      if (logoutTimerRef.current !== null) {
-        window.clearTimeout(logoutTimerRef.current);
-      }
-    };
+    clearAuthSession();
+    localStorage.removeItem(STORAGE_KEYS.ACTIVE_SCREEN);
+    setUser(null);
+    setActiveScreenState('dashboard');
+    setAuthenticationPage('user');
+    setIsLogoutModalOpen(false);
   }, []);
 
   // ===========================================================================
@@ -546,14 +518,14 @@ function App() {
     if (!isLogoutModalOpen) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !isLoggingOut) {
+      if (event.key === 'Escape') {
         setIsLogoutModalOpen(false);
       }
     };
 
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isLogoutModalOpen, isLoggingOut]);
+  }, [isLogoutModalOpen]);
 
   // ===========================================================================
   // ROUTAGE DES ÉCRANS
@@ -618,7 +590,7 @@ function App() {
   // ===========================================================================
 
   return (
-    <div className="min-h-screen bg-white font-sans antialiased selection:bg-emerald-500/20 selection:text-emerald-900 md:bg-[#F8FAFC]">
+    <div className="min-h-screen bg-slate-50 font-sans antialiased selection:bg-blue-200/60 selection:text-blue-950">
       {/* SIDEBAR */}
       <Sidebar
         activeScreen={activeScreen}
@@ -795,7 +767,7 @@ function App() {
       ═════════════════════════════════════════════════════════════════════ */}
       {isLogoutModalOpen && (
         <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-blue-950/45 p-4 backdrop-blur-sm animate-in fade-in duration-150"
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-blue-950/45 p-4 backdrop-blur-sm"
           role="alertdialog"
           aria-modal="true"
           aria-labelledby="logout-dialog-title"
@@ -803,75 +775,52 @@ function App() {
           onClick={closeLogoutModal}
         >
           <section
-            className={`w-full max-w-[430px] overflow-hidden rounded-3xl border border-blue-100 bg-white text-left shadow-2xl shadow-blue-950/20 animate-in zoom-in-95 duration-200 ${
-              isLoggingOut ? 'pointer-events-none' : ''
-            }`}
+            className="w-full max-w-[430px] overflow-hidden rounded-3xl border border-blue-100 bg-white text-left shadow-2xl shadow-blue-950/20"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="h-1.5" aria-hidden="true" />
             <div className="p-6 sm:p-7">
-              {isLoggingOut ? (
-                <div role="status" aria-live="polite">
-                  <div className="flex items-center gap-4">
-                    <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-blue-50 text-blue-600 ring-1 ring-blue-100">
-                      <LoaderCircle className="h-7 w-7 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-                    </div>
-                    <div className="min-w-0">
-                      <h2 id="logout-dialog-title" className="text-lg font-bold tracking-tight text-slate-900">
-                        Déconnexion en cours
-                      </h2>
-                      <p id="logout-dialog-desc" className="mt-1 text-sm leading-5 text-slate-500">
-                        Fermeture de votre session…
-                      </p>
-                    </div>
-                  </div>
+              <div className="flex items-start gap-4">
+                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-blue-200 bg-blue-50 text-blue-600">
+                  <LogOut className="h-6 w-6" aria-hidden="true" />
                 </div>
-              ) : (
-                <>
-                  <div className="flex items-start gap-4">
-                    <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-blue-200 bg-blue-50 text-blue-600">
-                      <LogOut className="h-6 w-6" aria-hidden="true" />
-                    </div>
-                    <div className="min-w-0 pt-0.5">
-                      <h2 id="logout-dialog-title" className="text-xl font-bold tracking-tight text-slate-900">
-                        Se déconnecter ?
-                      </h2>
-                      <p id="logout-dialog-desc" className="mt-1 text-sm leading-6 text-slate-500">
-                        Votre session sera fermée et vous reviendrez à la page de connexion.
-                      </p>
-                    </div>
-                  </div>
+                <div className="min-w-0 pt-0.5">
+                  <h2 id="logout-dialog-title" className="text-xl font-bold tracking-tight text-slate-900">
+                    Se déconnecter ?
+                  </h2>
+                  <p id="logout-dialog-desc" className="mt-1 text-sm leading-6 text-slate-500">
+                    Votre session sera fermée et vous reviendrez à la page de connexion.
+                  </p>
+                </div>
+              </div>
 
-                  <div className="mt-6 flex items-center gap-3 rounded-2xl border border-blue-100 bg-blue-50/70 px-4 py-3">
-                    <UserAvatar user={user} size="sm" />
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-slate-900">{user.userName}</p>
-                      <p className="truncate text-xs text-slate-500">{user.email}</p>
-                    </div>
-                  </div>
+              <div className="mt-6 flex items-center gap-3 rounded-2xl border border-blue-100 bg-blue-50/70 px-4 py-3">
+                <UserAvatar user={user} size="sm" />
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-slate-900">{user.userName}</p>
+                  <p className="truncate text-xs text-slate-500">{user.email}</p>
+                </div>
+              </div>
 
-                  <div className="mt-6 flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
-                    <button
-                      type="button"
-                      onClick={closeLogoutModal}
-                      autoFocus
-                      className="inline-flex h-11 w-full cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-700 transition-colors hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/20 sm:w-auto"
-                    >
-                      Rester connecté
-                    </button>
-                    <button
-                      type="button"
-                      onClick={confirmLogout}
-                      className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition-colors hover:bg-blue-700 focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/30 sm:w-auto"
-                    >
-                      <LogOut className="h-4 w-4 shrink-0" />
-                      <span>Se déconnecter</span>
-                    </button>
-                  </div>
-                </>
-              )}
+              <div className="mt-6 flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
+                <button
+                  type="button"
+                  onClick={closeLogoutModal}
+                  autoFocus
+                  className="inline-flex h-11 w-full cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-700 transition-colors hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/20 sm:w-auto"
+                >
+                  Rester connecté
+                </button>
+                <button
+                  type="button"
+                  onClick={confirmLogout}
+                  className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition-colors hover:bg-blue-700 focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/30 sm:w-auto"
+                >
+                  <LogOut className="h-4 w-4 shrink-0" />
+                  <span>Se déconnecter</span>
+                </button>
+              </div>
             </div>
-
           </section>
         </div>
       )}

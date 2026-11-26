@@ -18,6 +18,8 @@ import {
   XCircle,
 } from 'lucide-react';
 import { Skeleton } from '../../components/Skeleton';
+import { ActionButton } from '../../components/ActionButton';
+import { RowActionMenu } from '../../components/RowActionMenu';
 import { ApiError, authFetch, getAuthSession } from '../Api/apiService';
 
 interface Airport {
@@ -479,14 +481,15 @@ export function AirportManagement() {
                     </div>
 
                     {/* Actions */}
-                    <div className="-mx-3 -mb-3 mt-3 flex items-center gap-2 border-t border-slate-100 bg-slate-50/50 px-3 pb-3 pt-3">
-                      <button
+                    <div className="-mx-3 -mb-3 mt-3 flex justify-end border-t border-slate-100 bg-slate-50/50 px-3 pb-3 pt-3">
+                      <RowActionMenu label={`Actions pour l’aéroport ${airport.refAirport}`}>
+                      <ActionButton
+                        intent="complete"
+                        label={`Réactiver ${airport.refAirport}`}
+                        iconOnly
                         type="button"
                         onClick={() => void reactivateAirport(airport)}
                         disabled={!canManageAirports || actionIata === airport.refAirport || airport.active}
-                        title={`Réactiver ${airport.refAirport}`}
-                        aria-label={`Réactiver ${airport.refAirport}`}
-                        className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-600 transition hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-700 disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         {actionIata === airport.refAirport && !airport.active ? (
                           <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
@@ -494,15 +497,15 @@ export function AirportManagement() {
                           <RotateCcw className="h-3.5 w-3.5" />
                         )}
                         <span>Réactiver</span>
-                      </button>
+                      </ActionButton>
 
-                      <button
+                      <ActionButton
+                        intent="delete"
+                        label={`Désactiver ${airport.refAirport}`}
+                        iconOnly
                         type="button"
                         onClick={() => askDeleteAirport(airport)}
                         disabled={!canManageAirports || actionIata === airport.refAirport || !airport.active}
-                        title={`Désactiver ${airport.refAirport}`}
-                        aria-label={`Désactiver ${airport.refAirport}`}
-                        className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-600 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         {actionIata === airport.refAirport && airport.active ? (
                           <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
@@ -510,18 +513,19 @@ export function AirportManagement() {
                           <Trash2 className="h-3.5 w-3.5" />
                         )}
                         <span>Désactiver</span>
-                      </button>
+                      </ActionButton>
 
-                      <button
+                      <ActionButton
+                        intent="edit"
+                        label={`Modifier ${airport.refAirport}`}
+                        iconOnly
                         type="button"
                         onClick={() => openEditForm(airport)}
                         disabled={!canManageAirports}
-                        title={`Modifier ${airport.refAirport}`}
-                        aria-label={`Modifier ${airport.refAirport}`}
-                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-700 disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         <Pencil className="h-3.5 w-3.5" />
-                      </button>
+                      </ActionButton>
+                      </RowActionMenu>
                     </div>
                   </div>
                 </article>
@@ -539,7 +543,7 @@ export function AirportManagement() {
                   <th className="px-4 py-3.5">Ville / pays</th>
                   <th className="px-4 py-3.5">Fuseau horaire</th>
                   <th className="px-4 py-3.5">Statut</th>
-                  <th className="px-5 py-3.5 text-right">Actions</th>
+                  <th className="px-5 py-3.5 text-center">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -629,47 +633,49 @@ export function AirportManagement() {
                       </td>
 
                       <td className="px-5 py-4">
-                        <div className="flex justify-end gap-1.5">
-                          <button
+                        <div className="flex justify-center">
+                          <RowActionMenu label={`Actions pour l’aéroport ${airport.refAirport}`}>
+                          <ActionButton
+                            intent="complete"
+                            label={`Réactiver ${airport.refAirport}`}
+                            iconOnly
                             type="button"
                             onClick={() => void reactivateAirport(airport)}
                             disabled={!canManageAirports || actionIata === airport.refAirport || airport.active}
-                            title={`Réactiver ${airport.refAirport}`}
-                            aria-label={`Réactiver ${airport.refAirport}`}
-                            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 transition hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-700 disabled:cursor-not-allowed disabled:opacity-40"
                           >
                             {actionIata === airport.refAirport && !airport.active ? (
                               <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
                             ) : (
                               <RotateCcw className="h-3.5 w-3.5" />
                             )}
-                          </button>
+                          </ActionButton>
 
-                          <button
+                          <ActionButton
+                            intent="delete"
+                            label={`Désactiver ${airport.refAirport}`}
+                            iconOnly
                             type="button"
                             onClick={() => askDeleteAirport(airport)}
                             disabled={!canManageAirports || actionIata === airport.refAirport || !airport.active}
-                            title={`Désactiver ${airport.refAirport}`}
-                            aria-label={`Désactiver ${airport.refAirport}`}
-                            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-40"
                           >
                             {actionIata === airport.refAirport && airport.active ? (
                               <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
                             ) : (
                               <Trash2 className="h-3.5 w-3.5" />
                             )}
-                          </button>
+                          </ActionButton>
 
-                          <button
+                          <ActionButton
+                            intent="edit"
+                            label={`Modifier ${airport.refAirport}`}
+                            iconOnly
                             type="button"
                             onClick={() => openEditForm(airport)}
                             disabled={!canManageAirports}
-                            title={`Modifier ${airport.refAirport}`}
-                            aria-label={`Modifier ${airport.refAirport}`}
-                            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 transition hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-700 disabled:cursor-not-allowed disabled:opacity-40"
                           >
                             <Pencil className="h-3.5 w-3.5" />
-                          </button>
+                          </ActionButton>
+                          </RowActionMenu>
                         </div>
                       </td>
                     </tr>

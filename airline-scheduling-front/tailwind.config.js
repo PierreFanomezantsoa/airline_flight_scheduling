@@ -9,9 +9,9 @@ export default {
       colors: {
         // Couleurs orientées "Aéronautique"
         airline: {
-          navy: '#172554',
-          blue: '#2563eb',
-          sky: '#dbeafe',
+          navy: '#183a50',
+          blue: '#1d5678',
+          sky: '#e2eef4',
           alert: '#dc2626'
         }
       }

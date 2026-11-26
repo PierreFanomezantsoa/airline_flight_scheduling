@@ -274,7 +274,7 @@ const StatusBadge: FC<{ status: FlightStatus }> = ({ status }) => {
     Completed: {
       label: 'Effectué',
       icon: <CheckCircle2 size={13} />,
-      className: 'border-emerald-200 bg-emerald-50 text-emerald-700',
+      className: 'border-green-200 bg-green-50 text-green-700',
     },
     Delayed: {
       label: 'Retardé',

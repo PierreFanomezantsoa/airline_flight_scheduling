@@ -472,7 +472,7 @@ const formatWeatherPercent = (value?: number | null) => {
 };
 
 const getWeatherPreviewStyle = (preview?: WeatherAIPreview | null) => {
-  const level = preview?.riskLevel;
+  const level = preview?.advisoryRiskLevel ?? preview?.riskLevel;
 
   if (level === 'EXTREME') {
     return {
@@ -498,7 +498,7 @@ const getWeatherPreviewStyle = (preview?: WeatherAIPreview | null) => {
       accent: 'text-amber-700',
     };
   }
-  if (preview?.dataAvailable === false || level === 'UNKNOWN') {
+  if (preview?.dataAvailable === false || level === 'UNKNOWN' || level === 'SKIPPED') {
     return {
       icon: <AlertCircle className="h-4 w-4" />,
       wrapper: 'border-slate-200 bg-slate-50 text-slate-800',
@@ -511,6 +511,41 @@ const getWeatherPreviewStyle = (preview?: WeatherAIPreview | null) => {
     wrapper: 'border-emerald-200 bg-emerald-50 text-emerald-950',
     badge: 'border-emerald-200 bg-white text-emerald-700',
     accent: 'text-emerald-700',
+  };
+};
+
+const getWeatherSuitabilityBadge = (preview?: WeatherAIPreview | null) => {
+  if (!preview) return null;
+
+  const level = preview.advisoryRiskLevel ?? preview.riskLevel;
+  const score = clamp01(preview.advisoryScore ?? preview.score);
+  const unavailable =
+    preview.dataAvailable === false || level === 'UNKNOWN' || level === 'SKIPPED';
+
+  if (unavailable || (!level && score === null)) {
+    return {
+      label: 'Indisponible',
+      className: 'border-slate-200 bg-slate-100 text-slate-700',
+      icon: <AlertCircle className="h-3 w-3" />,
+      title: 'Les données disponibles ne permettent pas de qualifier les conditions météo.',
+    };
+  }
+
+  const isUnfavorable = level ? level !== 'LOW' : score !== null && score >= 0.4;
+  if (isUnfavorable) {
+    return {
+      label: 'Défavorable',
+      className: 'border-rose-200 bg-rose-50 text-rose-700',
+      icon: <AlertCircle className="h-3 w-3" />,
+      title: 'Risque météo modéré ou élevé : vérification opérationnelle recommandée.',
+    };
+  }
+
+  return {
+    label: 'Favorable',
+    className: 'border-green-200 bg-green-50 text-green-700',
+    icon: <CheckCircle2 className="h-3 w-3" />,
+    title: 'Risque météo faible : conditions favorables.',
   };
 };
 
@@ -1617,6 +1652,7 @@ export const FlightAddModal: React.FC<FlightAddModalProps> = ({
   if (!isOpen) return null;
 
   const weatherSourceBadge = getWeatherSourceBadge(weatherPreview);
+  const weatherSuitabilityBadge = getWeatherSuitabilityBadge(weatherPreview);
   const airportOptions: SearchableSelectOption[] = airports.map((airport) => ({
     value: airport.refAirport,
     label: airport.airportName,
@@ -2210,6 +2246,15 @@ export const FlightAddModal: React.FC<FlightAddModalProps> = ({
                             weatherPreview.riskLabel ||
                             weatherPreview.riskLevel ||
                             'Évalué'}
+                        </span>
+                      )}
+                      {weatherSuitabilityBadge && (
+                        <span
+                          title={weatherSuitabilityBadge.title}
+                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[8px] font-black uppercase ${weatherSuitabilityBadge.className}`}
+                        >
+                          {weatherSuitabilityBadge.icon}
+                          {weatherSuitabilityBadge.label}
                         </span>
                       )}
                       {weatherPreview && weatherSourceBadge && (

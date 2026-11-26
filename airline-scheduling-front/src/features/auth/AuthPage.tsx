@@ -108,14 +108,14 @@ const INITIAL_FORM: AuthFormState = {
 const FIELD_ORDER: (keyof AuthFormState)[] = ['name', 'email', 'password', 'role'];
 
 // =============================================================================
-// STYLES PARTAGÉS (palette de l'image : fond bleu-gris, carte claire, accent vert d'eau)
+// STYLES PARTAGÉS (palette Isalosys : bleu corporate, gris doux et cartes claires)
 // =============================================================================
 
 const FIELD_BASE =
   'w-full rounded-md border bg-white pl-11 pr-4 text-sm text-slate-800 outline-none transition-colors duration-150 placeholder:text-slate-400 disabled:cursor-not-allowed disabled:opacity-60';
 
 const FIELD_OK =
-  'border-[#d6e4ea] hover:border-[#b7cfd8] focus:border-[#4a9d8a] focus:ring-2 focus:ring-[#4a9d8a]/20';
+  'border-[#d6e4ea] hover:border-blue-300 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20';
 
 const FIELD_ERR = 'border-rose-300 bg-rose-50/40 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/15';
 
@@ -163,7 +163,7 @@ const InputField = ({
       <div className="group relative">
         <div
           className={`pointer-events-none absolute left-4 top-1/2 flex h-4 w-4 -translate-y-1/2 items-center justify-center transition-colors ${
-            error ? 'text-rose-500' : 'text-slate-400 group-focus-within:text-[#4a9d8a]'
+            error ? 'text-rose-500' : 'text-slate-400 group-focus-within:text-blue-600'
           }`}
           aria-hidden="true"
         >
@@ -308,15 +308,15 @@ const Illustration = () => (
   <div className="relative mx-auto w-full max-w-[360px]">
     {/* Formes douces en arrière-plan, comme dans la maquette */}
     <div
-      className="absolute -left-6 top-4 h-40 w-40 rounded-full bg-[#e3f1ee]"
+      className="absolute -left-6 top-4 h-40 w-40 rounded-full bg-blue-100"
       aria-hidden="true"
     />
     <div
-      className="absolute -right-4 bottom-2 h-32 w-48 rounded-[60px] bg-[#e9f3f6]"
+      className="absolute -right-4 bottom-2 h-32 w-48 rounded-[60px] bg-blue-50"
       aria-hidden="true"
     />
     <div
-      className="absolute right-6 top-0 h-3 w-3 rounded-full bg-[#dbeae8]"
+      className="absolute right-6 top-0 h-3 w-3 rounded-full bg-blue-200"
       aria-hidden="true"
     />
 
@@ -538,7 +538,7 @@ export function AuthPage({ onAuthenticate, onGoogleSignIn }: AuthPageProps) {
   const SelectedRoleIcon = ROLE_META[form.role]?.icon ?? User;
 
   return (
-    <div className="flex min-h-screen w-full items-center justify-center bg-white p-3 font-sans text-slate-900 antialiased sm:bg-[#ecf1f0e2] sm:p-6">
+    <div className="flex min-h-screen w-full items-center justify-center bg-white p-3 font-sans text-slate-900 antialiased sm:bg-[#eff4f8e2] sm:p-6">
       <main className="grid w-full max-w-5xl overflow-hidden rounded-2xl bg-[#f7fbff]  shadow-[0_24px_60px_-24px_rgba(38,70,83,0.35)] lg:min-h-[580px] lg:grid-cols-[1fr_1.2fr]">
         {/* =================================================================
             GAUCHE : MARQUE + ILLUSTRATION + SLOGAN
@@ -571,7 +571,7 @@ export function AuthPage({ onAuthenticate, onGoogleSignIn }: AuthPageProps) {
 
           <div className="w-full">
             <h1
-              className={`font-semibold tracking-tight text-[#4a9d8a] ${isSignUp ? 'text-2xl' : 'text-3xl'}`}
+              className={`font-semibold tracking-tight text-blue-800 ${isSignUp ? 'text-2xl' : 'text-3xl'}`}
             >
               {isSignUp ? 'Créer un compte' : 'Connexion'}
             </h1>
@@ -665,7 +665,7 @@ export function AuthPage({ onAuthenticate, onGoogleSignIn }: AuthPageProps) {
                     aria-pressed={showPassword}
                     onClick={() => setShowPassword((current) => !current)}
                     disabled={isLoading}
-                    className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-[#3b8a77] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4a9d8a]/40 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/40 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
@@ -680,7 +680,7 @@ export function AuthPage({ onAuthenticate, onGoogleSignIn }: AuthPageProps) {
                   <div className="group relative">
                     <div
                       className={`pointer-events-none absolute left-4 top-1/2 flex h-4 w-4 -translate-y-1/2 items-center justify-center transition-colors ${
-                        fieldErrors.role ? 'text-rose-500' : 'text-slate-400 group-focus-within:text-[#4a9d8a]'
+                        fieldErrors.role ? 'text-rose-500' : 'text-slate-400 group-focus-within:text-blue-600'
                       }`}
                       aria-hidden="true"
                     >
@@ -707,7 +707,7 @@ export function AuthPage({ onAuthenticate, onGoogleSignIn }: AuthPageProps) {
                     </select>
 
                     <ChevronDown
-                      className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 transition group-focus-within:rotate-180 group-focus-within:text-[#4a9d8a]"
+                      className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 transition group-focus-within:rotate-180 group-focus-within:text-blue-600"
                       aria-hidden="true"
                     />
                   </div>
@@ -728,7 +728,7 @@ export function AuthPage({ onAuthenticate, onGoogleSignIn }: AuthPageProps) {
               {/* Session */}
               {!isSignUp && (
                 <p className="flex items-center gap-1.5 text-xs text-slate-500">
-                  <ShieldCheck className="h-3.5 w-3.5 text-[#4a9d8a]" aria-hidden="true" />
+                  <ShieldCheck className="h-3.5 w-3.5 text-blue-700" aria-hidden="true" />
                   Session sécurisée et persistante
                 </p>
               )}
@@ -774,7 +774,7 @@ export function AuthPage({ onAuthenticate, onGoogleSignIn }: AuthPageProps) {
                       type="button"
                       onClick={handleGoogleSignIn}
                       disabled={isLoading}
-                      className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-3 rounded-md border border-[#d6e4ea] bg-white text-sm font-medium text-slate-700 transition-colors hover:border-[#b7cfd8] hover:bg-slate-50 focus:outline-none focus-visible:ring-4 focus-visible:ring-[#4a9d8a]/20 disabled:cursor-not-allowed disabled:opacity-50"
+                      className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-3 rounded-md border border-[#d6e4ea] bg-white text-sm font-medium text-slate-700 transition-colors hover:border-blue-300 hover:bg-slate-50 focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-600/20 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <GoogleIcon />
                       Continuer avec Google
@@ -787,7 +787,7 @@ export function AuthPage({ onAuthenticate, onGoogleSignIn }: AuthPageProps) {
                     type="button"
                     onClick={switchMode}
                     disabled={isLoading}
-                    className="cursor-pointer rounded-md px-2 py-1 text-sm font-semibold text-[#3b8a77] transition-colors hover:text-[#2f7f6d] hover:underline focus:outline-none focus-visible:ring-4 focus-visible:ring-[#4a9d8a]/20 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="cursor-pointer rounded-md px-2 py-1 text-sm font-semibold text-blue-700 transition-colors hover:text-blue-900 hover:underline focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-600/20 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {isSignUp ? 'Retour à la connexion' : 'Créer un compte'}
                   </button>

@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import type { LucideProps } from 'lucide-react';
 import CrewNotificationBell from '../notifications/CrewNotificationBell';
+import isalosysLogo from '../../assets/isalosys.png';
 
 export type ActiveScreen =
   | 'dashboard'
@@ -181,7 +182,7 @@ const normalizeRole = (role?: string): AvailableRoles | undefined => {
 
 const BrandMark = ({ size = 'md' }: { size?: 'sm' | 'md' }) => (
   <div
-    className={`flex shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-emerald-600 to-emerald-800 shadow-md shadow-emerald-700/25 ring-1 ring-emerald-500/30 ${
+    className={`flex shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-blue-700 to-blue-900 shadow-md shadow-blue-800/25 ring-1 ring-blue-600/30 ${
       size === 'sm' ? 'h-8 w-8' : 'h-9 w-9'
     }`}
   >
@@ -443,11 +444,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       >
         <div className="flex items-center justify-between px-4 pb-3 pt-4">
           <div className="flex items-center gap-2.5">
-            <BrandMark />
-            <div className="leading-tight">
-              <p className="text-[15px] font-bold tracking-tight text-slate-900">Opérations aériennes</p>
-              <p className="text-[11px] font-medium text-slate-500">Centre de contrôle</p>
-            </div>
+            <img src={isalosysLogo} alt="Isalosys" className="h-11 w-auto max-w-[150px] object-contain" />
           </div>
           <button
             type="button"
@@ -483,10 +480,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       </button>
 
       <div className="flex min-w-0 flex-1 items-center justify-center gap-2">
-        <BrandMark size="sm" />
-        <span className="min-w-0 truncate text-sm font-bold tracking-tight text-slate-900">
-          Opérations aériennes
-        </span>
+        <img src={isalosysLogo} alt="Isalosys" className="h-8 w-auto max-w-[120px] object-contain" />
       </div>
 
       <div className="flex shrink-0 items-center gap-1 sm:gap-2">
@@ -606,15 +600,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </button>
           ) : (
             <>
-              <div className="flex min-w-0 items-center gap-2.5">
-                <BrandMark />
-                <div className="min-w-0 leading-tight">
-                  <p className="truncate text-[14px] font-bold tracking-tight text-slate-900">
-                    Opérations aériennes
-                  </p>
-                  <p className="truncate text-[11px] font-medium text-slate-500">Centre de contrôle</p>
-                </div>
-              </div>
+              <img src={isalosysLogo} alt="Isalosys" className="h-10 w-auto max-w-[145px] object-contain" />
 
               <button
                 type="button"

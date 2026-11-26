@@ -3,7 +3,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FC } from 'react';
 import { scaleUtc } from 'd3';
-import { CalendarDays, ChevronLeft, ChevronRight, Clock3, Plane, X } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Clock3, Plane, ShieldAlert, X, XCircle } from 'lucide-react';
+import { ActionButton } from '../../components/ActionButton';
+import { RowActionMenu } from '../../components/RowActionMenu';
 
 export type FlightStatus = 'Planifié' | 'En Vol' | 'Retardé' | 'Annulé' | 'Suspendu' | 'Effectué';
 export interface GanttRow {
@@ -349,25 +351,31 @@ const FlightSchedulerGantt: FC<FlightSchedulerGanttProps> = ({
           {focused.statusReason && <p className="text-slate-600">Motif : {focused.statusReason}</p>}
         </div>
         {!isPreview && canManageSchedule && (
-          <div className="flex w-full flex-wrap gap-2 sm:w-auto">
-            {['Planifié', 'Retardé'].includes(normalizeStatus(focused.flightStatus)) && (
-              <button
-                type="button"
-                onClick={() => onChangeFlightStatus(focused.refFlight, 'Suspended')}
-                className="inline-flex h-9 items-center justify-center rounded-lg border border-violet-200 bg-white px-3 text-xs font-semibold text-violet-800 transition hover:bg-violet-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-600"
-              >
-                Suspendre
-              </button>
-            )}
-            {['Planifié', 'Retardé', 'Suspendu'].includes(normalizeStatus(focused.flightStatus)) && (
-              <button
-                type="button"
-                onClick={() => onChangeFlightStatus(focused.refFlight, 'Cancelled')}
-                className="inline-flex h-9 items-center justify-center rounded-lg border border-rose-200 bg-white px-3 text-xs font-semibold text-rose-700 transition hover:bg-rose-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600"
-              >
-                Annuler le vol
-              </button>
-            )}
+          <div className="flex w-full justify-end sm:w-auto">
+            <RowActionMenu label={`Actions pour le vol ${focused.flightNumber ?? ''}`}>
+              {['Planifié', 'Retardé'].includes(normalizeStatus(focused.flightStatus)) && (
+                <ActionButton
+                  intent="warning"
+                  label="Suspendre le vol"
+                  iconOnly
+                  type="button"
+                  onClick={() => onChangeFlightStatus(focused.refFlight, 'Suspended')}
+                >
+                  <ShieldAlert className="h-4 w-4" />
+                </ActionButton>
+              )}
+              {['Planifié', 'Retardé', 'Suspendu'].includes(normalizeStatus(focused.flightStatus)) && (
+                <ActionButton
+                  intent="delete"
+                  label="Annuler le vol"
+                  iconOnly
+                  type="button"
+                  onClick={() => onChangeFlightStatus(focused.refFlight, 'Cancelled')}
+                >
+                  <XCircle className="h-4 w-4" />
+                </ActionButton>
+              )}
+            </RowActionMenu>
           </div>
         )}
         <button type="button" onClick={() => setSelected(null)} aria-label="Fermer les détails" className="rounded-md p-1.5 text-blue-800 hover:bg-blue-100"><X className="h-4 w-4"/></button>

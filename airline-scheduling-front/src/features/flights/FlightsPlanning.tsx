@@ -27,10 +27,11 @@ import {
   Plane,
   X,
   XCircle,
-  MoreVertical,
 } from 'lucide-react';
 
 import { FlightAddModal, type FlightFormData } from '../dashboard/FlightAddModal';
+import { ActionButton } from '../../components/ActionButton';
+import { RowActionMenu } from '../../components/RowActionMenu';
 import { authFetch, getAuthSession } from '../Api/apiService';
 
 /* ============================================================================
@@ -190,7 +191,7 @@ const STATUS_STYLES: Record<NormalizedStatus, { badge: string; dot: string }> = 
   Retardé: { badge: 'bg-amber-50 text-amber-700', dot: 'bg-amber-500' },
   'En Vol': { badge: 'bg-blue-50 text-blue-700', dot: 'bg-blue-500' },
   Annulé: { badge: 'bg-rose-50 text-rose-700', dot: 'bg-rose-500' },
-  Effectué: { badge: 'bg-emerald-50 text-emerald-700', dot: 'bg-emerald-500' },
+  Effectué: { badge: 'bg-green-50 text-green-700', dot: 'bg-green-500' },
 };
 
 const STATUS_FILTERS = [
@@ -465,7 +466,6 @@ const MobileFlightCard: FC<MobileFlightCardProps> = ({
   onEdit,
   onDelete,
 }) => {
-  const [menuOpen, setMenuOpen] = useState(false);
   const stops = normalizeStops(flight);
   const duration = calculateDuration(flight.departure, flight.arrival);
   const weather = getWeatherVisual(flight);
@@ -499,49 +499,26 @@ const MobileFlightCard: FC<MobileFlightCardProps> = ({
             />
             {computedStatus}
           </span>
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setMenuOpen((v) => !v)}
+          <RowActionMenu label={`Actions pour le vol ${flight.flightNumber}`}>
+            <ActionButton
+              intent="edit"
+              label="Modifier le vol"
+              iconOnly
               disabled={!canManageFlights}
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-40"
+              onClick={() => onEdit(flight)}
             >
-              <MoreVertical className="h-4 w-4" />
-            </button>
-            {menuOpen && (
-              <>
-                <button
-                  type="button"
-                  className="fixed inset-0 z-10"
-                  onClick={() => setMenuOpen(false)}
-                />
-                <div className="absolute right-0 top-9 z-20 w-40 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-                  <button
-                    type="button"
-                    disabled={!canManageFlights}
-                    onClick={() => {
-                      setMenuOpen(false);
-                      onEdit(flight);
-                    }}
-                    className="flex w-full items-center gap-2 px-3 py-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    <Edit2 className="h-3.5 w-3.5" /> Modifier
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!canManageFlights}
-                    onClick={() => {
-                      setMenuOpen(false);
-                      onDelete(flight);
-                    }}
-                    className="flex w-full items-center gap-2 border-t border-slate-100 px-3 py-2.5 text-xs font-medium text-rose-600 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" /> Supprimer
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
+              <Edit2 className="h-3.5 w-3.5" />
+            </ActionButton>
+            <ActionButton
+              intent="delete"
+              label="Supprimer le vol"
+              iconOnly
+              disabled={!canManageFlights}
+              onClick={() => onDelete(flight)}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </ActionButton>
+          </RowActionMenu>
         </div>
       </div>
 
@@ -1321,15 +1298,11 @@ export const FlightsPlanning: FC = () => {
                   type="button"
                   aria-pressed={active}
                   onClick={() => setSelectedStatusFilter(filter.id)}
-                  className={`inline-flex h-10 min-w-0 items-center justify-center gap-1.5 rounded-xl border px-2 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 sm:justify-start sm:gap-2 sm:px-3 sm:text-xs ${filter.id === 'ALL' ? 'col-span-2 sm:col-auto' : ''} ${
-                    active
-                      ? 'border-emerald-300 text-emerald-800'
-                      : 'border-slate-200 text-slate-600 hover:border-emerald-200 hover:text-emerald-700'
-                  }`}
+                  className={`ui-filter-chip min-w-0 px-2 sm:justify-start sm:gap-2 sm:px-3 sm:text-xs ${filter.id === 'ALL' ? 'col-span-2 sm:col-auto' : ''}`}
                 >
                   <span className={`h-2 w-2 rounded-full ${active ? 'bg-emerald-600' : filter.dot}`} aria-hidden="true" />
                   <span className="truncate">{filter.label}</span>
-                  <span className={`shrink-0 rounded-md px-1.5 py-0.5 font-bold tabular-nums ${active ? 'text-emerald-900' : 'text-slate-500'}`}>
+                  <span className={`shrink-0 rounded-md px-1.5 py-0.5 font-bold tabular-nums ${active ? 'text-blue-900' : 'text-slate-500'}`}>
                     {filter.value}
                   </span>
                 </button>
@@ -1420,7 +1393,7 @@ export const FlightsPlanning: FC = () => {
                     <th className="px-4 py-3">Statut</th>
                     <th className="px-4 py-3">Météo</th>
                     <th className="px-4 py-3">Chronologie</th>
-                    <th className="px-5 py-3 text-right">Actions</th>
+                    <th className="px-5 py-3 text-center">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 bg-white">
@@ -1505,17 +1478,22 @@ export const FlightsPlanning: FC = () => {
                           {formatDateRange(flight.departure, flight.arrival)}
                         </td>
                         <td className="px-5 py-4">
-                          <div className="flex justify-end gap-1">
-                            <button
+                          <div className="flex justify-center">
+                            <RowActionMenu label={`Actions pour le vol ${flight.flightNumber}`}>
+                            <ActionButton
+                              intent="edit"
+                              label="Modifier le vol"
+                              iconOnly
                               type="button"
                               onClick={() => openEditModal(flight)}
                               disabled={!canManageFlights}
-                              title="Modifier"
-                              className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-40"
                             >
                               <Edit2 className="h-4 w-4" />
-                            </button>
-                            <button
+                            </ActionButton>
+                            <ActionButton
+                              intent="delete"
+                              label="Supprimer le vol"
+                              iconOnly
                               type="button"
                               onClick={() => {
                                 if (!canManageFlights) return;
@@ -1523,11 +1501,10 @@ export const FlightsPlanning: FC = () => {
                                 setDeletingFlight(flight);
                               }}
                               disabled={!canManageFlights}
-                              title="Supprimer"
-                              className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-40"
                             >
                               <Trash2 className="h-4 w-4" />
-                            </button>
+                            </ActionButton>
+                            </RowActionMenu>
                           </div>
                         </td>
                       </tr>

@@ -25,6 +25,8 @@ import {
   X,
 } from 'lucide-react';
 import { Skeleton } from '../../components/Skeleton';
+import { ActionButton } from '../../components/ActionButton';
+import { RowActionMenu } from '../../components/RowActionMenu';
 import {
   ApiError,
   authFetch,
@@ -275,6 +277,32 @@ function getActionMessage(
     };
   }
 
+  if (error instanceof ApiError && error.status === 409) {
+    const details =
+      error.details && typeof error.details === 'object'
+        ? (error.details as { code?: unknown; message?: unknown })
+        : null;
+    const nestedMessage =
+      details?.message && typeof details.message === 'object'
+        ? (details.message as { code?: unknown })
+        : null;
+    const code = details?.code ?? nestedMessage?.code;
+    const conflictTitle =
+      code === 'CREW_OVERLAP'
+        ? 'Chevauchement des affectations'
+        : code === 'CREW_REST'
+          ? 'Temps de repos insuffisant'
+          : undefined;
+
+    if (conflictTitle) {
+      return {
+        type: 'error',
+        title: conflictTitle,
+        text: getFriendlyError(error, fallback),
+      };
+    }
+  }
+
   return {
     type: 'error',
     title: errorTitle,
@@ -373,10 +401,19 @@ function AlertBanner({
   );
 }
 
-function RoleBadge({ role, size = 'md' }: { role?: CrewRole | string | null; size?: 'sm' | 'md' }) {
+function RoleBadge({
+  role,
+  size = 'md',
+  uniformWidth = false,
+}: {
+  role?: CrewRole | string | null;
+  size?: 'sm' | 'md';
+  uniformWidth?: boolean;
+}) {
+  const widthClass = uniformWidth ? 'w-36 justify-center text-center whitespace-nowrap' : '';
   if (!role) {
     return (
-      <span className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-500 ring-1 ring-inset ring-slate-200">
+      <span className={`inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-500 ring-1 ring-inset ring-slate-200 ${widthClass}`}>
         Non défini
       </span>
     );
@@ -384,7 +421,7 @@ function RoleBadge({ role, size = 'md' }: { role?: CrewRole | string | null; siz
   const style = ROLE_STYLES[role as CrewRole] ?? 'bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-200';
   const sizeClass = size === 'sm' ? 'px-2 py-0.5 text-[9px]' : 'px-2.5 py-1 text-[10px]';
   return (
-    <span className={`inline-flex items-center rounded-full font-semibold tracking-wide ${style} ${sizeClass}`}>
+    <span className={`inline-flex items-center rounded-full font-semibold tracking-wide ${style} ${sizeClass} ${widthClass}`}>
       {formatRole(role)}
     </span>
   );
@@ -990,25 +1027,29 @@ export const CrewAssignmentsPage: React.FC = () => {
                         </div>
                       </div>
                     </div>
-                    <div className="grid grid-cols-2 gap-2 border-t border-slate-100 bg-slate-50/60 p-3">
-                      <button
+                    <div className="flex justify-end border-t border-slate-100 bg-slate-50/60 p-3">
+                      <RowActionMenu label="Actions de l’affectation">
+                      <ActionButton
+                        intent="edit"
+                        label="Modifier l’affectation"
                         type="button"
                         onClick={() => openEditModal(assignment)}
                         disabled={!canManageCrewAssignments}
-                        className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-600 transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 disabled:cursor-not-allowed disabled:opacity-40 ${FOCUS_RING}`}
                       >
                         <Pencil className="h-3.5 w-3.5" />
                         Modifier
-                      </button>
-                      <button
+                      </ActionButton>
+                      <ActionButton
+                        intent="delete"
+                        label="Supprimer l’affectation"
                         type="button"
                         onClick={() => handleDelete(assignment)}
                         disabled={!canManageCrewAssignments}
-                        className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-rose-600 transition hover:border-rose-300 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40 ${FOCUS_RING}`}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                         Supprimer
-                      </button>
+                      </ActionButton>
+                      </RowActionMenu>
                     </div>
                   </article>
                 );
@@ -1023,10 +1064,10 @@ export const CrewAssignmentsPage: React.FC = () => {
                   <th className="px-5 py-3">Vol</th>
                   <th className="px-4 py-3">Itinéraire</th>
                   <th className="px-4 py-3">Membre</th>
-                  <th className="px-4 py-3">Fonction</th>
+                  <th className="px-4 py-3 text-center">Fonction</th>
                   <th className="px-4 py-3">Départ</th>
                   <th className="px-4 py-3">Repos avant</th>
-                  <th className="px-5 py-3 text-right">Actions</th>
+                  <th className="px-5 py-3 text-center">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -1091,8 +1132,8 @@ export const CrewAssignmentsPage: React.FC = () => {
                             </div>
                           </div>
                         </td>
-                        <td className="px-4 py-4">
-                          <RoleBadge role={assignment.crewRole} />
+                        <td className="px-4 py-4 text-center">
+                          <RoleBadge role={assignment.crewRole} uniformWidth />
                         </td>
                         <td className="px-4 py-4">
                           <span className="font-mono text-xs font-medium text-slate-600">
@@ -1110,25 +1151,29 @@ export const CrewAssignmentsPage: React.FC = () => {
                           )}
                         </td>
                         <td className="px-5 py-4">
-                          <div className="flex justify-end gap-1.5 opacity-70 transition-opacity group-hover:opacity-100">
-                            <button
+                          <div className="flex justify-center">
+                            <RowActionMenu label="Actions de l’affectation">
+                            <ActionButton
+                              intent="edit"
+                              label="Modifier l’affectation"
+                              iconOnly
                               type="button"
                               onClick={() => openEditModal(assignment)}
                               disabled={!canManageCrewAssignments}
-                              title="Modifier"
-                              className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-emerald-50 hover:text-emerald-600 disabled:cursor-not-allowed disabled:opacity-40"
                             >
                               <Pencil className="h-3.5 w-3.5" />
-                            </button>
-                            <button
+                            </ActionButton>
+                            <ActionButton
+                              intent="delete"
+                              label="Supprimer l’affectation"
+                              iconOnly
                               type="button"
                               onClick={() => handleDelete(assignment)}
                               disabled={!canManageCrewAssignments}
-                              title="Supprimer"
-                              className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-40"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
-                            </button>
+                            </ActionButton>
+                            </RowActionMenu>
                           </div>
                         </td>
                       </tr>

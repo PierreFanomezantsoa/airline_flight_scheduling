@@ -27,6 +27,8 @@ import {
   ArrowUpRight,
 } from 'lucide-react';
 import { Skeleton } from '../../components/Skeleton';
+import { ActionButton } from '../../components/ActionButton';
+import { RowActionMenu } from '../../components/RowActionMenu';
 
 import { fleetService } from '../fleet/fleetService';
 import type { Aircraft } from '../fleet/fleetService';
@@ -1761,17 +1763,17 @@ function SlotActions({
   };
 
   return (
-    <div className={`flex items-center ${mobile ? 'w-full gap-2' : 'justify-end gap-1'}`}>
-      {isPending && (
-        <>
-          <button
+    <div className={`flex items-center justify-end ${mobile ? 'w-full' : ''}`}>
+      <RowActionMenu label="Actions du créneau de maintenance">
+      {isPending && [
+          <ActionButton
+            key="extend"
+            intent="neutral"
+            label="Prolonger de 1 jour"
+            iconOnly
             type="button"
             onClick={() => void handleExtend()}
             disabled={!canManageMaintenance || extending || closing}
-            className={`inline-flex h-8 items-center justify-center gap-1 rounded-md border border-slate-200 bg-white text-[11px] font-medium text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 ${
-              mobile ? 'flex-1 px-2' : 'px-2.5'
-            }`}
-            title="Prolonger de 1 jour"
           >
             {extending ? (
               <Loader2 className="h-3 w-3 animate-spin" />
@@ -1779,14 +1781,15 @@ function SlotActions({
               <CalendarPlus className="h-3 w-3" />
             )}
             +1 jour
-          </button>
-          <button
+          </ActionButton>,
+          <ActionButton
+            key="close"
+            intent="complete"
+            label="Clôturer le créneau de maintenance"
+            iconOnly
             type="button"
             onClick={() => void handleClose()}
             disabled={!canManageMaintenance || closing || extending}
-            className={`inline-flex h-8 items-center justify-center gap-1 rounded-md bg-emerald-600 text-[11px] font-medium text-white transition hover:bg-emerald-700 disabled:opacity-50 ${
-              mobile ? 'flex-1 px-2' : 'px-2.5'
-            }`}
           >
             {closing ? (
               <Loader2 className="h-3 w-3 animate-spin" />
@@ -1794,21 +1797,19 @@ function SlotActions({
               <Flag className="h-3 w-3" />
             )}
             Clôturer
-          </button>
-        </>
-      )}
-      <button
+          </ActionButton>
+      ]}
+      <ActionButton
+        intent="delete"
+        label="Annuler ce créneau"
+        iconOnly
         type="button"
         onClick={() => onDelete(slot)}
         disabled={!canManageMaintenance}
-        aria-label="Annuler ce créneau"
-        className={`inline-flex h-8 items-center justify-center rounded-md text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-40 ${
-          mobile ? 'w-9 shrink-0 border border-slate-200' : 'w-8'
-        }`}
-        title="Annuler ce créneau"
       >
         <Trash2 className="h-3.5 w-3.5" />
-      </button>
+      </ActionButton>
+      </RowActionMenu>
     </div>
   );
 }

@@ -35,6 +35,8 @@ import {
   X,
 } from 'lucide-react';
 import { Skeleton } from '../../components/Skeleton';
+import { ActionButton } from '../../components/ActionButton';
+import { RowActionMenu } from '../../components/RowActionMenu';
 
 import {
   ApiError,
@@ -1334,42 +1336,52 @@ export function AircraftManagement() {
                       </div>
 
                       {/* Actions */}
-                      <div className="grid grid-cols-4 gap-2 border-t border-slate-100 bg-slate-50/50 p-3">
-                        <button
+                      <div className="flex justify-end border-t border-slate-100 bg-slate-50/50 p-3">
+                        <RowActionMenu label="Actions de l’aéronef">
+                        <ActionButton
+                          intent="neutral"
+                          label="Ajouter des heures de vol"
+                          iconOnly
                           type="button"
                           onClick={() => openFlightHoursModal(aircraft)}
                           disabled={!canManageAircraft || busy || isRetired}
-                          className={`inline-flex h-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition hover:border-sky-300 hover:bg-sky-50 hover:text-sky-700 disabled:opacity-35 ${FOCUS_RING}`}
                         >
                           <Gauge className="h-4 w-4" />
-                        </button>
+                        </ActionButton>
 
-                        <button
+                        <ActionButton
+                          intent="warning"
+                          label="Réinitialiser la maintenance"
+                          iconOnly
                           type="button"
                           onClick={() => openMaintenanceResetModal(aircraft)}
                           disabled={!canManageAircraft || busy || isRetired}
-                          className={`inline-flex h-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition hover:border-amber-300 hover:bg-amber-50 hover:text-amber-700 disabled:opacity-35 ${FOCUS_RING}`}
                         >
                           <RotateCcw className={`h-4 w-4 ${busy ? 'animate-spin' : ''}`} />
-                        </button>
+                        </ActionButton>
 
-                        <button
+                        <ActionButton
+                          intent="edit"
+                          label="Modifier l’aéronef"
+                          iconOnly
                           type="button"
                           onClick={() => openEdit(aircraft)}
                           disabled={!canManageAircraft || busy}
-                          className={`inline-flex h-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 disabled:opacity-35 ${FOCUS_RING}`}
                         >
                           <Pencil className="h-4 w-4" />
-                        </button>
+                        </ActionButton>
 
-                        <button
+                        <ActionButton
+                          intent="delete"
+                          label={isRetired ? 'Aéronef déjà retiré' : 'Retirer l’aéronef'}
+                          iconOnly
                           type="button"
                           onClick={() => void retireAircraft(aircraft)}
                           disabled={!canManageAircraft || busy || isRetired}
-                          className={`inline-flex h-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-35 ${FOCUS_RING}`}
                         >
                           <Trash2 className="h-4 w-4" />
-                        </button>
+                        </ActionButton>
+                        </RowActionMenu>
                       </div>
                     </article>
                   );
@@ -1398,7 +1410,7 @@ export function AircraftManagement() {
                       <th className="px-4 py-3 align-middle">Heures totales</th>
                       <th className="px-4 py-3 align-middle">Maintenance</th>
                       <th className="px-4 py-3 align-middle">Statut</th>
-                      <th className="px-4 py-3 text-right align-middle">Actions</th>
+                      <th className="px-4 py-3 text-center align-middle">Action</th>
                     </tr>
                   </thead>
 
@@ -1481,46 +1493,52 @@ export function AircraftManagement() {
                           </td>
 
                           <td className="px-4 py-4 align-middle">
-                            <div className="flex justify-end gap-1.5">
-                              <button
+                            <div className="flex justify-center">
+                              <RowActionMenu label="Actions de l’aéronef">
+                              <ActionButton
+                                intent="neutral"
+                                label="Ajouter des heures de vol"
+                                iconOnly
                                 type="button"
                                 onClick={() => openFlightHoursModal(aircraft)}
                                 disabled={!canManageAircraft || busy || isRetired}
-                                title="Ajouter des heures de vol"
-                                className={`flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition hover:border-sky-300 hover:bg-sky-50 hover:text-sky-700 disabled:opacity-35 ${FOCUS_RING}`}
                               >
                                 <Gauge className="h-3.5 w-3.5" />
-                              </button>
+                              </ActionButton>
 
-                              <button
+                              <ActionButton
+                                intent="warning"
+                                label="Réinitialiser la maintenance"
+                                iconOnly
                                 type="button"
                                 onClick={() => openMaintenanceResetModal(aircraft)}
                                 disabled={!canManageAircraft || busy || isRetired}
-                                title="Réinitialiser la maintenance"
-                                className={`flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition hover:border-amber-300 hover:bg-amber-50 hover:text-amber-700 disabled:opacity-35 ${FOCUS_RING}`}
                               >
                                 <RotateCcw className={`h-3.5 w-3.5 ${busy ? 'animate-spin' : ''}`} />
-                              </button>
+                              </ActionButton>
 
-                              <button
+                              <ActionButton
+                                intent="edit"
+                                label="Modifier l’aéronef"
+                                iconOnly
                                 type="button"
                                 onClick={() => openEdit(aircraft)}
                                 disabled={!canManageAircraft || busy}
-                                title="Modifier"
-                                className={`flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 disabled:opacity-35 ${FOCUS_RING}`}
                               >
                                 <Pencil className="h-3.5 w-3.5" />
-                              </button>
+                              </ActionButton>
 
-                              <button
+                              <ActionButton
+                                intent="delete"
+                                label={isRetired ? 'Aéronef déjà retiré' : 'Retirer l’aéronef'}
+                                iconOnly
                                 type="button"
                                 onClick={() => void retireAircraft(aircraft)}
                                 disabled={!canManageAircraft || busy || isRetired}
-                                title={isRetired ? 'Avion déjà retiré' : "Retirer l’aéronef"}
-                                className={`flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-35 ${FOCUS_RING}`}
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
-                              </button>
+                              </ActionButton>
+                              </RowActionMenu>
                             </div>
                           </td>
                         </tr>

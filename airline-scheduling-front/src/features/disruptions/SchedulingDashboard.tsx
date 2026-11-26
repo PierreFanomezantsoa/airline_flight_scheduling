@@ -17,6 +17,8 @@ import {
   Activity,
   ChevronRight,
 } from 'lucide-react';
+import { ActionButton } from '../../components/ActionButton';
+import { RowActionMenu } from '../../components/RowActionMenu';
 import { Skeleton } from '../../components/Skeleton';
 
 /* ============================================================================
@@ -775,21 +777,25 @@ export const SchedulingDashboard: React.FC = () => {
                           </div>
                         </div>
 
-                        <div className="flex items-center justify-end gap-2 border-t md:border-t-0 pt-2 md:pt-0">
-                          <button
+                        <div className="flex items-center justify-end border-t pt-2 md:border-t-0 md:pt-0">
+                          <RowActionMenu label="Actions du créneau">
+                          <ActionButton
+                            intent="edit"
+                            label="Modifier le créneau"
                             onClick={() => initierModification(creneau)}
-                            className="flex items-center gap-1 px-3 py-1.5 text-[11px] font-bold text-slate-600 hover:text-indigo-600 hover:bg-indigo-50 border border-slate-200 hover:border-indigo-200 rounded-xl transition cursor-pointer"
                           >
                             <Move className="w-3.5 h-3.5" /> Modifier
-                          </button>
-                          <button
+                          </ActionButton>
+                          <ActionButton
+                            intent="delete"
+                            label="Annuler le créneau"
+                            iconOnly
                             onClick={() => setCreneauToDelete(creneau)}
                             disabled={actionIdLoading === creneau.id}
-                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition cursor-pointer disabled:opacity-50"
-                            title="Annuler ce flight"
                           >
                             <Trash2 className="w-4 h-4" />
-                          </button>
+                          </ActionButton>
+                          </RowActionMenu>
                         </div>
                       </div>
                     ))

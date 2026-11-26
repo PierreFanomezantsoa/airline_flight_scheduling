@@ -179,10 +179,10 @@ const STATUS_STYLES: Record<FlightStatus, StatusStyle> = {
   },
   Effectué: {
     label: 'Effectué',
-    dot: 'bg-emerald-500',
-    badge: 'border-emerald-200 bg-emerald-50 text-emerald-700',
-    border: 'border-l-emerald-500',
-    card: 'hover:border-emerald-200',
+    dot: 'bg-green-500',
+    badge: 'border-green-200 bg-green-50 text-green-700',
+    border: 'border-l-green-500',
+    card: 'hover:border-green-200',
   },
   Planifié: {
     label: 'Planifié',
@@ -228,10 +228,10 @@ const STATUS_STYLES: Record<FlightStatus, StatusStyle> = {
   },
   Completed: {
     label: 'Effectué',
-    dot: 'bg-emerald-500',
-    badge: 'border-emerald-200 bg-emerald-50 text-emerald-700',
-    border: 'border-l-emerald-500',
-    card: 'hover:border-emerald-200',
+    dot: 'bg-green-500',
+    badge: 'border-green-200 bg-green-50 text-green-700',
+    border: 'border-l-green-500',
+    card: 'hover:border-green-200',
   },
 };
 
@@ -264,7 +264,7 @@ const WEATHER_CONFIG = {
   favorable: {
     label: 'Favorable',
     icon: <Sun className="h-3.5 w-3.5" />,
-    badge: 'border-emerald-200 bg-emerald-50 text-emerald-700',
+    badge: 'border-green-200 bg-green-50 text-green-700',
     recommendation:
       'Conditions favorables. Aucune contrainte météo majeure détectée.',
   },
@@ -596,7 +596,7 @@ export const DashboardGantt: React.FC = () => {
               <div className="mt-3 flex flex-col gap-3">
                 <label className="relative block"><span className="sr-only">Rechercher un vol, aéroport ou appareil</span><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-blue-500"/><input value={search} onChange={e => {setSearch(e.target.value); setPage(1);}} placeholder="Rechercher : vol, aéroport, aéronef…" className="h-10 w-full rounded-md border border-slate-200 bg-transparent pl-9 pr-9 text-sm text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"/>{search && <button type="button" onClick={() => {setSearch('');setPage(1);}} aria-label="Effacer la recherche" className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-blue-700"><X className="h-4 w-4"/></button>}</label>
                 <div className="flex flex-wrap items-center gap-2"><Filter className="h-4 w-4 shrink-0 text-blue-700"/><div aria-label="Filtrer les vols par statut" className="flex min-w-0 flex-wrap gap-1.5">
-                  {statusFilters.map(filter => <button key={filter.value} type="button" onClick={() => {setStatusFilter(filter.value); setPage(1);}} aria-pressed={statusFilter === filter.value} className={`rounded-md border px-2.5 py-1.5 text-[11px] font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 ${statusFilter === filter.value ? 'border-blue-700 text-blue-800' : 'border-blue-100 text-blue-800 hover:border-blue-300 hover:text-blue-900'}`}>{filter.label}</button>)}
+                  {statusFilters.map(filter => <button key={filter.value} type="button" onClick={() => {setStatusFilter(filter.value); setPage(1);}} aria-pressed={statusFilter === filter.value} className="ui-filter-chip">{filter.label}</button>)}
                 </div></div>
               </div>
             </header>

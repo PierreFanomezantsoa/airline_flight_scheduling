@@ -11,7 +11,6 @@ import {
   Clock3,
   Inbox,
   RefreshCw,
-  MoreHorizontal,
   ArrowUpDown,
   Search,
   Trash2,
@@ -23,6 +22,8 @@ import {
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
+import { ActionButton } from '../../components/ActionButton';
+import { RowActionMenu } from '../../components/RowActionMenu';
 
 import {
   approveUserAccount,
@@ -214,7 +215,6 @@ export function UsersManagementPage() {
   const [statusFilter, setStatusFilter] = useState<FilterStatus>('ALL');
   const [roleFilter, setRoleFilter] = useState('ALL');
   const [sortBy, setSortBy] = useState<'newest' | 'oldest' | 'name'>('newest');
-  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<TabView>('users');
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
@@ -295,7 +295,6 @@ export function UsersManagementPage() {
 
   useEffect(() => {
     setCurrentPage(1);
-    setOpenMenuId(null);
   }, [search, statusFilter, roleFilter, activeTab, pageSize, sortBy]);
 
   const hasActiveFilters = search.trim() !== '' || statusFilter !== 'ALL' || roleFilter !== 'ALL';
@@ -414,23 +413,6 @@ export function UsersManagementPage() {
     );
     if (ok) setDeleteTarget(null);
   };
-
-  // Fermer le menu d’actions lors d’un clic extérieur.
-  useEffect(() => {
-    if (!openMenuId) return;
-    const onOutsideClick = (event: MouseEvent) => {
-      if (!(event.target as Element).closest('[data-user-actions-menu]')) setOpenMenuId(null);
-    };
-    const onEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpenMenuId(null);
-    };
-    document.addEventListener('click', onOutsideClick);
-    document.addEventListener('keydown', onEscape);
-    return () => {
-      document.removeEventListener('click', onOutsideClick);
-      document.removeEventListener('keydown', onEscape);
-    };
-  }, [openMenuId]);
 
   // Échap ferme les fenêtres
   useEffect(() => {
@@ -590,8 +572,8 @@ export function UsersManagementPage() {
                     <TableHeader>Statut</TableHeader>
                     <TableHeader>Création</TableHeader>
                     <TableHeader>Décision</TableHeader>
-                    <TableHeader align="right" className="pr-5">
-                      Actions
+                    <TableHeader align="center" className="px-5">
+                      Action
                     </TableHeader>
                   </tr>
                 </thead>
@@ -624,12 +606,9 @@ export function UsersManagementPage() {
                       <td className="px-4 py-3">
                         <DecisionCell user={user} />
                       </td>
-                      <td className="py-3 pl-4 pr-5">
-                        <div className="flex justify-end">
-                          <UserActionMenu {...actionProps(user)}
-                            open={openMenuId === user.refUser}
-                            onToggle={() => setOpenMenuId((id) => id === user.refUser ? null : user.refUser)}
-                            onClose={() => setOpenMenuId(null)} />
+                      <td className="px-5 py-3 text-center">
+                        <div className="flex justify-center">
+                          <UserActions {...actionProps(user)} />
                         </div>
                       </td>
                     </tr>
@@ -929,7 +908,6 @@ interface UserActionsProps {
   onReject: () => void;
   onSetPending: () => void;
   onDelete: () => void;
-  fullWidth?: boolean;
 }
 
 function UserActions({
@@ -940,88 +918,61 @@ function UserActions({
   onReject,
   onSetPending,
   onDelete,
-  fullWidth = false,
 }: UserActionsProps) {
-  const base =
-    'inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-xs font-semibold transition focus:outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-50';
-  const grow = fullWidth ? 'flex-1' : '';
-
-  const deleteButton = (
-    <button
-      type="button"
-      disabled={isBusy}
-      onClick={onDelete}
-      aria-label={`Supprimer le compte de ${user.userName}`}
-      title="Supprimer le compte"
-      className={`${base} w-9 shrink-0 px-0 border border-rose-200 bg-white text-rose-600 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 focus-visible:ring-rose-500/30`}
-    >
-      <Trash2 className="h-[18px] w-[18px]" />
-    </button>
-  );
-
-  if (user.accountStatus === 'PENDING') {
-    return (
-      <>
-        <button
+  const statusActions =
+    user.accountStatus === 'PENDING' ? (
+      [
+        <ActionButton
+          key="approve"
+          intent="approve"
+          label={`Valider le compte de ${user.userName}`}
+          iconOnly
           type="button"
           disabled={isBusy}
           onClick={onApprove}
-          className={`${base} ${grow} bg-emerald-600 text-white shadow-sm shadow-emerald-600/20 hover:bg-emerald-700 focus-visible:ring-emerald-500/40`}
         >
           {isCurrentAction ? <Spinner className="h-3.5 w-3.5" /> : <Check className="h-3.5 w-3.5" />}
-          Valider
-        </button>
-        <button
+        </ActionButton>,
+        <ActionButton
+          key="reject"
+          intent="warning"
+          label={`Refuser le compte de ${user.userName}`}
+          iconOnly
           type="button"
           disabled={isBusy}
           onClick={onReject}
-          className={`${base} ${grow} border border-slate-200 bg-white text-slate-700 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 focus-visible:ring-rose-500/30`}
         >
           <UserX className="h-3.5 w-3.5" />
-          Refuser
-        </button>
-        {deleteButton}
-      </>
-    );
-  }
-
-  return (
-    <>
-      <button
+        </ActionButton>,
+      ]
+    ) : (
+      <ActionButton
+        intent="neutral"
+        label={`Remettre le compte de ${user.userName} en attente`}
+        iconOnly
         type="button"
         disabled={isBusy}
         onClick={onSetPending}
-        title="Remettre le compte en attente de décision"
-        className={`${base} ${grow} border border-slate-200 bg-white text-slate-600 hover:border-amber-200 hover:bg-amber-50 hover:text-amber-700 focus-visible:ring-amber-500/30`}
       >
         {isCurrentAction ? <Spinner className="h-3.5 w-3.5" /> : <Clock3 className="h-3.5 w-3.5" />}
-        Remettre en attente
-      </button>
-      {deleteButton}
-    </>
-  );
-}
+      </ActionButton>
+    );
 
-// Menu contextuel du tableau (mobile : boutons visibles dans la carte)
-function UserActionMenu({ user, isBusy, open, onToggle, onClose, onApprove, onReject, onSetPending, onDelete }: UserActionsProps & {
-  open: boolean; onToggle: () => void; onClose: () => void;
-}) {
-  const action = (handler: () => void) => () => { onClose(); handler(); };
-  return <div className="relative" data-user-actions-menu>
-    <button type="button" onClick={onToggle} disabled={isBusy} aria-expanded={open}
-      aria-haspopup="menu" aria-label={`Actions pour ${user.userName}`}
-      className={`flex h-9 w-9 items-center justify-center rounded-lg border transition disabled:opacity-50 ${open ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : 'border-slate-200 bg-white text-slate-500 hover:border-emerald-200 hover:text-emerald-700'}`}>
-      <MoreHorizontal className="h-5 w-5" />
-    </button>
-    {open && <div role="menu" className="absolute right-0 top-10 z-30 min-w-[195px] overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-900/10">
-      {user.accountStatus === 'PENDING' ? <>
-        <button role="menuitem" type="button" onClick={action(onApprove)} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-emerald-700 hover:bg-emerald-50"><Check className="h-4 w-4" /> Valider le compte</button>
-        <button role="menuitem" type="button" onClick={action(onReject)} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-100"><UserX className="h-4 w-4" /> Refuser le compte</button>
-      </> : <button role="menuitem" type="button" onClick={action(onSetPending)} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-100"><Clock3 className="h-4 w-4" /> Remettre en attente</button>}
-      <div className="my-1 border-t border-slate-100" />
-      <button role="menuitem" type="button" onClick={action(onDelete)} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-rose-600 hover:bg-rose-50"><Trash2 className="h-4 w-4" /> Supprimer le compte</button>
-    </div>}
-  </div>;
+  return (
+    <RowActionMenu label={`Actions pour ${user.userName}`}>
+      {statusActions}
+      <ActionButton
+        intent="delete"
+        label={`Supprimer le compte de ${user.userName}`}
+        iconOnly
+        type="button"
+        disabled={isBusy}
+        onClick={onDelete}
+      >
+        <Trash2 className="h-[18px] w-[18px]" />
+      </ActionButton>
+    </RowActionMenu>
+  );
 }
 
 // =============================================================================
@@ -1067,8 +1018,8 @@ function UserMobileCard(props: UserActionsProps) {
         )}
       </dl>
 
-      <div className="flex gap-2 border-t border-slate-100 bg-slate-50/60 p-3">
-        <UserActions {...props} fullWidth />
+      <div className="flex justify-end border-t border-slate-100 bg-slate-50/60 p-3">
+        <UserActions {...props} />
       </div>
     </article>
   );
@@ -1245,14 +1196,14 @@ function TableHeader({
   className = '',
 }: {
   children: ReactNode;
-  align?: 'left' | 'right';
+  align?: 'left' | 'center' | 'right';
   className?: string;
 }) {
   return (
     <th
       scope="col"
       className={`border-b border-slate-100 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500 ${
-        align === 'right' ? 'text-right' : 'text-left'
+        align === 'right' ? 'text-right' : align === 'center' ? 'text-center' : 'text-left'
       } ${className}`}
     >
       {children}

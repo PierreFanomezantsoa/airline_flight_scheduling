@@ -15,6 +15,8 @@ import {
   X,
 } from 'lucide-react';
 import { Skeleton } from '../../components/Skeleton';
+import { ActionButton } from '../../components/ActionButton';
+import { RowActionMenu } from '../../components/RowActionMenu';
 
 import { fleetService } from './fleetService';
 import type {
@@ -607,29 +609,33 @@ export const FleetManagement: React.FC = () => {
                           </span>
                         </div>
 
-                        <div className="flex gap-1 pl-2">
+                        <div className="pl-2">
+                          <RowActionMenu label={`Actions pour l’aéronef ${aircraft.refAircraft}`}>
                           {aircraft.aircraftStatus === 'Maintenance' && (
-                            <button
+                            <ActionButton
+                              intent="warning"
+                              label="Libérer et réinitialiser le compteur de maintenance"
+                              iconOnly
                               type="button"
                               onClick={() =>
                                 openConfirmationModal('reset', aircraft)
                               }
-                              className="rounded-lg border border-transparent p-2 text-emerald-600 transition hover:border-emerald-100 hover:bg-emerald-50"
-                              title="Libérer et réinitialiser le compteur de maintenance"
                             >
                               <RefreshCw className="h-4 w-4" />
-                            </button>
+                            </ActionButton>
                           )}
-                          <button
+                          <ActionButton
+                            intent="delete"
+                            label="Supprimer l’aéronef de la flotte"
+                            iconOnly
                             type="button"
                             onClick={() =>
                               openConfirmationModal('delete', aircraft)
                             }
-                            className="rounded-lg border border-transparent p-2 text-slate-400 transition hover:border-rose-100 hover:bg-rose-50 hover:text-rose-600"
-                            title="Supprimer l'aéronef de la flotte"
                           >
                             <Trash2 className="h-4 w-4" />
-                          </button>
+                          </ActionButton>
+                          </RowActionMenu>
                         </div>
                       </div>
                     </div>
