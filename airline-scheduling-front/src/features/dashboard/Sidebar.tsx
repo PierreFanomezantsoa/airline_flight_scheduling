@@ -22,7 +22,6 @@ import {
 } from 'lucide-react';
 import type { LucideProps } from 'lucide-react';
 import CrewNotificationBell from '../notifications/CrewNotificationBell';
-import isalosysLogo from '../../assets/isalosys.png';
 
 export type ActiveScreen =
   | 'dashboard'
@@ -190,6 +189,20 @@ const BrandMark = ({ size = 'md' }: { size?: 'sm' | 'md' }) => (
   </div>
 );
 
+// Titre de marque textuel (remplace l'ancien logo image dans la sidebar).
+const BrandTitle = ({ compact = false }: { compact?: boolean }) => (
+  <div className="flex min-w-0 items-center gap-2.5">
+    <BrandMark size={compact ? 'sm' : 'md'} />
+    <span
+      className={`min-w-0 font-bold tracking-tight text-blue-900 ${
+        compact ? 'truncate text-sm' : 'text-[15px] leading-tight'
+      }`}
+    >
+      Airline Flight Scheduling
+    </span>
+  </div>
+);
+
 const Avatar = ({
   initial,
   hasUser,
@@ -321,19 +334,32 @@ export const Sidebar: React.FC<SidebarProps> = ({
         type="button"
         onClick={() => handleNavigate(item.id)}
         aria-current={isActive ? 'page' : undefined}
+        aria-label={collapsed ? item.label : undefined}
         title={collapsed ? item.label : undefined}
-        className={`group relative flex w-full cursor-pointer select-none items-center overflow-hidden rounded-xl border text-left text-[13px] outline-none transition-all duration-150 focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white ${
-          collapsed ? 'h-10 justify-center' : 'h-10 gap-2.5 px-2.5'
+        className={`group relative flex h-10 w-full cursor-pointer select-none items-center rounded-xl text-left text-[13px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-1 focus-visible:ring-offset-white ${
+          collapsed ? 'justify-center' : 'gap-2.5 pl-2 pr-2.5'
         } ${
           isActive
-            ? 'border-blue-200 bg-blue-50 font-semibold text-blue-800'
-            : 'border-transparent font-medium text-slate-600 hover:border-blue-100 hover:bg-blue-50 hover:text-blue-800'
+            ? 'bg-blue-50 font-semibold text-blue-900 ring-1 ring-inset ring-blue-100'
+            : 'font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900'
         }`}
       >
-        <span className={`flex h-8 w-8 shrink-0 items-center justify-center text-slate-400 transition-colors ${
-          isActive ? 'text-blue-600' : 'group-hover:text-blue-600'
-        }`}>
-          <Icon className="h-4.5 w-4.5" />
+        {/* Indicateur latéral de l'élément actif */}
+        <span
+          aria-hidden="true"
+          className={`absolute left-0 top-1/2 w-0.75 -translate-y-1/2 rounded-r-full bg-blue-700 transition-all duration-200 ${
+            isActive ? 'h-5 opacity-100' : 'h-0 opacity-0'
+          }`}
+        />
+
+        <span
+          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors duration-150 ${
+            isActive
+              ? 'bg-white text-blue-700 shadow-sm shadow-blue-900/10 ring-1 ring-blue-100'
+              : 'text-slate-400 group-hover:text-blue-600'
+          }`}
+        >
+          <Icon className="h-4.5 w-4.5" strokeWidth={isActive ? 2.2 : 2} />
         </span>
 
         {!collapsed && (
@@ -359,7 +385,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   // ===========================================================================
 
   const renderSections = (collapsed: boolean) => (
-    <div className="space-y-3">
+    <div className={collapsed ? 'space-y-2' : 'space-y-4'}>
       {visibleSections.map((section, index) => {
         const isOpen = collapsed || (openSections[section.id] ?? true);
         const sectionId = `sidebar-section-${section.id}${collapsed ? '-c' : ''}`;
@@ -367,16 +393,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
         return (
           <div key={section.id}>
             {collapsed ? (
-              index > 0 && <div className="mx-auto mb-2 h-px w-8 bg-blue-100" aria-hidden />
+              index > 0 && <div className="mx-auto mb-2 h-px w-6 bg-slate-200" aria-hidden />
             ) : section.label ? (
               <button
                 type="button"
                 onClick={() => toggleSection(section.id)}
                 aria-expanded={isOpen}
                 aria-controls={sectionId}
-                className="mb-1 flex w-full cursor-pointer items-center justify-between rounded-lg px-3 py-1 text-[10.5px] font-bold uppercase tracking-widest text-slate-400 transition hover:text-blue-700 focus-visible:outline-2 focus-visible:outline-blue-400"
+                className="group/section mb-1.5 flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-slate-400 outline-none transition-colors hover:text-blue-700 focus-visible:ring-2 focus-visible:ring-blue-400"
               >
-                <span className="truncate">{section.label}</span>
+                <span className="shrink-0">{section.label}</span>
+                <span className="h-px flex-1 bg-slate-100 transition-colors group-hover/section:bg-blue-100" aria-hidden="true" />
                 <ChevronDown
                   className={`h-3.5 w-3.5 shrink-0 transition-transform duration-200 ${
                     isOpen ? '' : '-rotate-90'
@@ -411,13 +438,44 @@ export const Sidebar: React.FC<SidebarProps> = ({
       onClick={onLogout}
       title={collapsed ? 'Déconnexion' : undefined}
       aria-label="Déconnexion"
-      className={`group flex w-full cursor-pointer items-center rounded-xl text-[13px] font-medium text-slate-600 transition hover:bg-blue-50 hover:text-blue-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 ${
-        collapsed ? 'h-10 justify-center' : 'h-10 gap-3 px-3'
+      className={`group flex h-10 w-full cursor-pointer items-center rounded-xl text-[13px] font-medium text-slate-600 outline-none transition-colors hover:bg-rose-50 hover:text-rose-700 focus-visible:ring-2 focus-visible:ring-rose-500/30 ${
+        collapsed ? 'justify-center' : 'gap-2.5 pl-2 pr-2.5'
       }`}
     >
-      <LogOut className="h-4.5 w-4.5 shrink-0 text-slate-400 transition group-hover:text-blue-600" />
+      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors group-hover:text-rose-600">
+        <LogOut className="h-4.5 w-4.5" />
+      </span>
       {!collapsed && <span>Déconnexion</span>}
     </button>
+  );
+
+  // Carte utilisateur (lecture seule) affichée dans le pied de la sidebar.
+  const renderUserCard = (collapsed: boolean) =>
+    user ? (
+      collapsed ? (
+        <div className="flex justify-center pb-2" title={`${userDisplayName} · ${userRoleLabel}`}>
+          <Avatar initial={userInitial} hasUser size="sm" />
+        </div>
+      ) : (
+        <div className="mb-2 flex min-w-0 items-center gap-2.5 rounded-xl border border-slate-100 bg-slate-50/80 px-2.5 py-2">
+          <Avatar initial={userInitial} hasUser size="sm" />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[13px] font-semibold text-slate-900" title={userDisplayName}>
+              {userDisplayName}
+            </p>
+            <p className="truncate text-[11px] text-slate-500" title={userRoleLabel}>
+              {userRoleLabel}
+            </p>
+          </div>
+        </div>
+      )
+    ) : null;
+
+  const renderFooter = (collapsed: boolean) => (
+    <div className="shrink-0 border-t border-slate-100 p-3">
+      {renderUserCard(collapsed)}
+      {renderLogout(collapsed)}
+    </div>
   );
 
   // ===========================================================================
@@ -438,27 +496,27 @@ export const Sidebar: React.FC<SidebarProps> = ({
         role="dialog"
         aria-modal="true"
         aria-label="Navigation principale"
-        className={`fixed inset-y-0 left-0 z-50 flex w-[85%] max-w-xs flex-col overflow-hidden border-r border-blue-100 bg-white transition-transform duration-300 ease-out md:hidden ${
+        className={`fixed inset-y-0 left-0 z-50 flex w-[85%] max-w-xs flex-col overflow-hidden border-r border-slate-200 bg-white shadow-2xl shadow-slate-900/20 transition-transform duration-300 ease-out md:hidden ${
           isMobileOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="flex items-center justify-between px-4 pb-3 pt-4">
-          <div className="flex items-center gap-2.5">
-            <img src={isalosysLogo} alt="Isalosys" className="h-11 w-auto max-w-[150px] object-contain" />
-          </div>
+        <div className="flex h-16 shrink-0 items-center justify-between gap-2 border-b border-slate-100 pl-4 pr-3">
+          <BrandTitle />
           <button
             type="button"
             onClick={() => setIsMobileOpen(false)}
             aria-label="Fermer le menu"
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-blue-50 hover:text-blue-700"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 outline-none transition-colors hover:bg-blue-50 hover:text-blue-700 focus-visible:ring-2 focus-visible:ring-blue-400"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4.5 w-4.5" />
           </button>
         </div>
 
-        <nav className="flex-1 overflow-y-auto px-3 py-2">{renderSections(false)}</nav>
+        <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="Navigation principale">
+          {renderSections(false)}
+        </nav>
 
-        <div className="border-t border-blue-100 p-3">{renderLogout(false)}</div>
+        {renderFooter(false)}
       </aside>
     </>
   );
@@ -468,19 +526,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
   // ===========================================================================
 
   const renderMobileTopbar = () => (
-    <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-slate-200/80 bg-white/90 px-3 py-2 backdrop-blur-md md:hidden">
+    <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-slate-200/80 bg-white/90 px-3 shadow-sm shadow-slate-900/5 backdrop-blur-md md:hidden">
       <button
         type="button"
         onClick={() => setIsMobileOpen(true)}
         aria-label="Ouvrir le menu"
         aria-expanded={isMobileOpen}
-        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-600 outline-none transition-colors hover:bg-blue-50 hover:text-blue-700 focus-visible:ring-2 focus-visible:ring-blue-400"
       >
         <Menu className="h-5 w-5" />
       </button>
 
       <div className="flex min-w-0 flex-1 items-center justify-center gap-2">
-        <img src={isalosysLogo} alt="Isalosys" className="h-8 w-auto max-w-[120px] object-contain" />
+        <BrandTitle compact />
       </div>
 
       <div className="flex shrink-0 items-center gap-1 sm:gap-2">
@@ -578,14 +636,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {renderMobileDrawer()}
 
       <aside
-        className={`fixed left-0 top-0 z-30 hidden h-screen flex-col border-r border-blue-100 bg-white transition-[width] duration-300 md:flex ${
+        className={`fixed left-0 top-0 z-30 hidden h-screen flex-col border-r border-slate-200/80 bg-white shadow-[1px_0_12px_-4px_rgb(23_57_78/0.08)] transition-[width] duration-300 ease-in-out md:flex ${
           isCollapsed ? 'w-19' : 'w-64'
         }`}
       >
-        {/* En-tête  pour menu*/}
+        {/* En-tête : marque + bouton de repli */}
         <div
-          className={`flex h-16 shrink-0 items-center ${
-            isCollapsed ? 'justify-center px-2' : 'justify-between pl-4 pr-3'
+          className={`flex h-16 shrink-0 items-center border-b border-slate-100 ${
+            isCollapsed ? 'justify-center px-2' : 'justify-between gap-2 pl-4 pr-3'
           }`}
         >
           {isCollapsed ? (
@@ -594,20 +652,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
               onClick={() => onCollapsedChange(false)}
               title="Agrandir le menu"
               aria-label="Agrandir le menu"
-              className="cursor-pointer rounded-xl transition hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40"
+              className="cursor-pointer rounded-xl outline-none transition-transform duration-150 hover:scale-105 focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2"
             >
               <BrandMark />
             </button>
           ) : (
             <>
-              <img src={isalosysLogo} alt="Isalosys" className="h-10 w-auto max-w-[145px] object-contain" />
+              <BrandTitle />
 
               <button
                 type="button"
                 onClick={() => onCollapsedChange(true)}
                 title="Réduire le menu"
                 aria-label="Réduire le menu"
-                className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-slate-400 transition hover:bg-blue-50 hover:text-blue-700"
+                className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-transparent text-slate-400 outline-none transition-colors hover:border-blue-100 hover:bg-blue-50 hover:text-blue-700 focus-visible:ring-2 focus-visible:ring-blue-400"
               >
                 <ChevronsLeft className="h-4 w-4" />
               </button>
@@ -617,14 +675,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         {/* Navigation */}
         <nav
-          className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 py-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           aria-label="Navigation principale"
         >
           {renderSections(isCollapsed)}
         </nav>
 
-        {/* Pied */}
-        <div className="shrink-0 border-t border-blue-100 p-3">{renderLogout(isCollapsed)}</div>
+        {/* Pied : utilisateur + déconnexion */}
+        {renderFooter(isCollapsed)}
       </aside>
     </>
   );

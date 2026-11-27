@@ -1008,17 +1008,20 @@ export const FlightsPlanning: FC = () => {
         <span className="text-xs italic text-slate-400">Dates non renseignées</span>
       );
     }
+    // Format jj/mm/aaaa hh:mm (24h, zéros de tête).
     const formatDate = (date: Date) =>
       `${date.toLocaleDateString('fr-FR', {
         day: '2-digit',
         month: '2-digit',
+        year: 'numeric',
       })} ${date.toLocaleTimeString('fr-FR', {
         hour: '2-digit',
         minute: '2-digit',
+        hourCycle: 'h23',
       })}`;
 
     return (
-      <div className="min-w-40">
+      <div className="min-w-64">
         <div className="flex items-center gap-2">
           <div>
             <span className="block text-[10px] font-medium text-slate-400">
