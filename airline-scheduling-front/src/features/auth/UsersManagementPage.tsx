@@ -24,6 +24,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ActionButton } from '../../components/ActionButton';
 import { RowActionMenu } from '../../components/RowActionMenu';
+import { useToast } from '../../components/ToastProvider';
 
 import {
   approveUserAccount,
@@ -210,7 +211,7 @@ export function UsersManagementPage() {
   const [loading, setLoading] = useState(true);
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
+  const { notify } = useToast();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<FilterStatus>('ALL');
   const [roleFilter, setRoleFilter] = useState('ALL');
@@ -245,13 +246,6 @@ export function UsersManagementPage() {
   useEffect(() => {
     void loadUsers();
   }, [loadUsers]);
-
-  // Les messages de succès disparaissent seuls après quelques secondes
-  useEffect(() => {
-    if (!success) return;
-    const timer = window.setTimeout(() => setSuccess(''), 4000);
-    return () => window.clearTimeout(timer);
-  }, [success]);
 
   // ===========================================================================
   // STATISTIQUES
@@ -342,14 +336,13 @@ export function UsersManagementPage() {
   ): Promise<boolean> => {
     setActionLoadingId(user.refUser);
     setError('');
-    setSuccess('');
     try {
       await action();
-      setSuccess(successMessage);
+      notify('success', successMessage);
       await loadUsers();
       return true;
     } catch (apiError: unknown) {
-      setError(getErrorMessage(apiError, errorMessage));
+      notify('error', getErrorMessage(apiError, errorMessage));
       return false;
     } finally {
       setActionLoadingId(null);
@@ -477,12 +470,6 @@ export function UsersManagementPage() {
           {error}
         </Banner>
       )}
-      {success && (
-        <Banner tone="success" onClose={() => setSuccess('')}>
-          {success}
-        </Banner>
-      )}
-
       {/* ═══════════════════════════════════════════════════════════════════
           CARTE PRINCIPALE
       ═══════════════════════════════════════════════════════════════════ */}

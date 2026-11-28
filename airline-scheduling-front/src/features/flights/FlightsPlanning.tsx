@@ -26,12 +26,12 @@ import {
   Trash2,
   Plane,
   X,
-  XCircle,
 } from 'lucide-react';
 
 import { FlightAddModal, type FlightFormData } from '../dashboard/FlightAddModal';
 import { ActionButton } from '../../components/ActionButton';
 import { RowActionMenu } from '../../components/RowActionMenu';
+import { useToast } from '../../components/ToastProvider';
 import { authFetch, getAuthSession } from '../Api/apiService';
 
 /* ============================================================================
@@ -160,12 +160,6 @@ interface WeatherAlertsResponse {
 interface AircraftData {
   refAircraft: string;
   model?: string;
-}
-
-interface Toast {
-  id: string;
-  type: 'success' | 'error' | 'info';
-  message: string;
 }
 
 interface MobileFlightCardProps {
@@ -638,7 +632,7 @@ export const FlightsPlanning: FC = () => {
   const [deletingFlight, setDeletingFlight] = useState<Flight | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteConfirmed, setDeleteConfirmed] = useState(false);
-  const [toasts, setToasts] = useState<Toast[]>([]);
+  const { notify: addToast } = useToast();
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedStatusFilter, setSelectedStatusFilter] = useState('ALL');
   const [currentPage, setCurrentPage] = useState(1);
@@ -647,18 +641,6 @@ export const FlightsPlanning: FC = () => {
   /* -------------------------------------------------------------------------
    * TOASTS
    * ----------------------------------------------------------------------- */
-
-  const addToast = useCallback((type: Toast['type'], message: string) => {
-    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    setToasts((previous) => [...previous, { id, type, message }]);
-    window.setTimeout(() => {
-      setToasts((previous) => previous.filter((toast) => toast.id !== id));
-    }, 4000);
-  }, []);
-
-  const removeToast = useCallback((id: string) => {
-    setToasts((previous) => previous.filter((toast) => toast.id !== id));
-  }, []);
 
   /* -------------------------------------------------------------------------
    * STATUT CALCULÉ
@@ -1150,46 +1132,6 @@ export const FlightsPlanning: FC = () => {
 
   return (
     <div className="relative mx-auto min-h-screen max-w-375 space-y-6 bg-white p-4 pb-8 sm:bg-slate-50/50 sm:p-6">
-      {/* TOASTS */}
-      <div className="pointer-events-none fixed bottom-3 left-3 right-3 z-70 flex flex-col gap-2 sm:bottom-5 sm:left-auto sm:right-5 sm:w-full sm:max-w-md">
-        {toasts.map((toast) => (
-          <div
-            key={toast.id}
-            className={`pointer-events-auto flex items-start justify-between gap-3 rounded-xl border bg-white p-4 shadow-lg ${
-              toast.type === 'success'
-                ? 'border-emerald-200'
-                : toast.type === 'error'
-                  ? 'border-rose-200'
-                  : 'border-sky-200'
-            }`}
-          >
-            <div className="flex min-w-0 items-start gap-3">
-              <div
-                className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${
-                  toast.type === 'success'
-                    ? 'bg-emerald-50 text-emerald-600'
-                    : toast.type === 'error'
-                      ? 'bg-rose-50 text-rose-600'
-                      : 'bg-sky-50 text-sky-600'
-                }`}
-              >
-                {toast.type === 'success' && <CheckCircle2 className="h-3.5 w-3.5" />}
-                {toast.type === 'error' && <XCircle className="h-3.5 w-3.5" />}
-                {toast.type === 'info' && <AlertCircle className="h-3.5 w-3.5" />}
-              </div>
-              <p className="text-sm font-medium text-slate-700">{toast.message}</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => removeToast(toast.id)}
-              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        ))}
-      </div>
-
       {/* HEADER */}
       <header className="flex items-center justify-end gap-2 sm:gap-3">
         <div

@@ -2,7 +2,6 @@ import {
   useCallback,
   useEffect,
   useMemo,
-  useRef,
   useState,
 } from 'react';
 
@@ -29,6 +28,7 @@ import {
 import { Skeleton } from '../../components/Skeleton';
 import { ActionButton } from '../../components/ActionButton';
 import { RowActionMenu } from '../../components/RowActionMenu';
+import { useToast } from '../../components/ToastProvider';
 
 import { fleetService } from '../fleet/fleetService';
 import type { Aircraft } from '../fleet/fleetService';
@@ -43,12 +43,6 @@ import { getCurrentUser } from '../Api/apiService';
  * ========================================================================== */
 
 type MaintenanceType = 'Type A' | 'Type C' | 'Aircraft On Ground';
-
-interface ToastState {
-  id: number;
-  message: string;
-  type: 'success' | 'error';
-}
 
 interface DeleteModalState {
   isOpen: boolean;
@@ -293,7 +287,11 @@ export const MaintenancePlanning: React.FC = () => {
   const [description, setDescription] = useState<string>('');
   const [submitting, setSubmitting] = useState<boolean>(false);
 
-  const [toasts, setToasts] = useState<ToastState[]>([]);
+  const { notify } = useToast();
+  const showToast = useCallback(
+    (message: string, type: 'success' | 'error') => notify(type, message),
+    [notify],
+  );
 
   const [deleteModal, setDeleteModal] = useState<DeleteModalState>({
     isOpen: false,
@@ -307,30 +305,6 @@ export const MaintenancePlanning: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabKey>('active');
   const [formOpen, setFormOpen] = useState(false);
   const [page, setPage] = useState(1);
-
-  const toastTimerRef = useRef<{ [key: number]: number }>({});
-
-  /* -----------------------------------------------------------------------
-   * TOASTS
-   * --------------------------------------------------------------------- */
-
-  const showToast = useCallback(
-    (message: string, type: 'success' | 'error') => {
-      const id = Date.now();
-      setToasts((prev) => [...prev, { id, message, type }]);
-      toastTimerRef.current[id] = window.setTimeout(() => {
-        setToasts((prev) => prev.filter((toast) => toast.id !== id));
-        delete toastTimerRef.current[id];
-      }, 4500);
-    },
-    [],
-  );
-
-  useEffect(() => {
-    return () => {
-      Object.values(toastTimerRef.current).forEach(window.clearTimeout);
-    };
-  }, []);
 
   /* -----------------------------------------------------------------------
    * CHARGEMENT
@@ -832,46 +806,6 @@ export const MaintenancePlanning: React.FC = () => {
 
   return (
     <div className="mx-auto max-w-[1600px] space-y-6 px-1 pb-10">
-      {/* TOASTS */}
-      <div className="pointer-events-none fixed right-5 top-5 z-70 flex w-[calc(100%-2.5rem)] max-w-sm flex-col gap-2">
-        {toasts.map((toast) => (
-          <div
-            key={toast.id}
-            className={`pointer-events-auto flex items-start gap-3 rounded-xl border bg-white p-3.5 shadow-sm ${
-              toast.type === 'success'
-                ? 'border-emerald-200'
-                : 'border-rose-200'
-            }`}
-          >
-            <div
-              className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
-                toast.type === 'success'
-                  ? 'bg-emerald-50 text-emerald-600'
-                  : 'bg-rose-50 text-rose-600'
-              }`}
-            >
-              {toast.type === 'success' ? (
-                <CheckCircle2 className="h-4 w-4" />
-              ) : (
-                <AlertCircle className="h-4 w-4" />
-              )}
-            </div>
-            <p className="flex-1 text-xs leading-5 text-slate-700">
-              {toast.message}
-            </p>
-            <button
-              type="button"
-              onClick={() =>
-                setToasts((c) => c.filter((i) => i.id !== toast.id))
-              }
-              className="rounded-md p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        ))}
-      </div>
-
       {/* ACTIONS RAPIDES */}
       <div className="flex items-center justify-end gap-2">
         <button

@@ -20,6 +20,7 @@ import {
 import { ActionButton } from '../../components/ActionButton';
 import { RowActionMenu } from '../../components/RowActionMenu';
 import { Skeleton } from '../../components/Skeleton';
+import { useToast } from '../../components/ToastProvider';
 
 /* ============================================================================
  * CONFIGURATION API — NestJS (port 3001 en dev, /api en prod via Nginx)
@@ -65,12 +66,6 @@ export interface VolPlanifie {
   dateFin: string;
   tache: Vol;
   ligne: Avion;
-}
-
-export interface ToastMessage {
-  id: number;
-  type: 'success' | 'error';
-  message: string;
 }
 
 /* ============================================================================
@@ -130,15 +125,9 @@ export const SchedulingDashboard: React.FC = () => {
   const [actionIdLoading, setActionIdLoading] = useState<number | null>(null);
 
   const [creneauToDelete, setCreneauToDelete] = useState<VolPlanifie | null>(null);
-  const [toast, setToast] = useState<ToastMessage | null>(null);
-
-  const showToast = (message: string, type: 'success' | 'error' = 'success') => {
-    const id = Date.now();
-    setToast({ id, type, message });
-    setTimeout(() => {
-      setToast((prev) => (prev?.id === id ? null : prev));
-    }, 4000);
-  };
+  const { notify } = useToast();
+  const showToast = (message: string, type: 'success' | 'error' = 'success') =>
+    notify(type, message);
 
   const [assignForm, setAssignForm] = useState({
     tacheId: '',
@@ -249,7 +238,6 @@ export const SchedulingDashboard: React.FC = () => {
     if (!ligneIdNum || !tacheIdNum) {
       const msg = 'Veuillez sélectionner un flight et un appareil valides.';
       setError(msg);
-      showToast(msg, 'error');
       return;
     }
 
@@ -259,7 +247,6 @@ export const SchedulingDashboard: React.FC = () => {
     if (debut >= fin) {
       const msg = "L'arrivée doit être strictement postérieure au départ.";
       setError(msg);
-      showToast(msg, 'error');
       return;
     }
 
@@ -288,7 +275,6 @@ export const SchedulingDashboard: React.FC = () => {
       showToast('Vol planifié avec succès !', 'success');
     } catch (err: unknown) {
       const message = getFriendlyError(err, 'Erreur lors de la planification.');
-      setError(message);
       showToast(message, 'error');
     } finally {
       setSubmitting(false);
@@ -310,7 +296,6 @@ export const SchedulingDashboard: React.FC = () => {
     if (debut >= fin) {
       const msg = "La date d'arrivée doit être postérieure au départ.";
       setError(msg);
-      showToast(msg, 'error');
       return;
     }
 
@@ -341,7 +326,6 @@ export const SchedulingDashboard: React.FC = () => {
       showToast('Reprogrammation effectuée !', 'success');
     } catch (err: unknown) {
       const message = getFriendlyError(err, 'Erreur lors de la reprogrammation.');
-      setError(message);
       showToast(message, 'error');
     } finally {
       setSubmitting(false);
@@ -372,7 +356,6 @@ export const SchedulingDashboard: React.FC = () => {
       showToast('Vol remis en attente.', 'success');
     } catch (err: unknown) {
       const message = getFriendlyError(err, 'Erreur lors du retrait du flight.');
-      setError(message);
       showToast(message, 'error');
     } finally {
       setActionIdLoading(null);
@@ -495,30 +478,6 @@ export const SchedulingDashboard: React.FC = () => {
               </button>
             </div>
           </div>
-        </div>
-      )}
-
-      {/* TOAST NOTIFICATION */}
-      {toast && (
-        <div
-          className={`fixed bottom-6 right-6 z-50 flex items-center gap-3 px-5 py-3.5 rounded-2xl shadow-2xl border text-xs font-bold transition-all animate-in fade-in slide-in-from-bottom-5 ${
-            toast.type === 'success'
-              ? 'bg-slate-900 text-emerald-400 border-emerald-500/30'
-              : 'bg-slate-900 text-rose-400 border-rose-500/30'
-          }`}
-        >
-          {toast.type === 'success' ? (
-            <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
-          ) : (
-            <AlertCircle className="w-5 h-5 text-rose-400 shrink-0" />
-          )}
-          <span>{toast.message}</span>
-          <button
-            onClick={() => setToast(null)}
-            className="ml-3 p-1 hover:bg-white/10 rounded-lg transition shrink-0 cursor-pointer"
-          >
-            <X className="w-3.5 h-3.5 opacity-70 hover:opacity-100" />
-          </button>
         </div>
       )}
 

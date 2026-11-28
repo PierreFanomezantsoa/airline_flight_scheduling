@@ -21,6 +21,7 @@ import FlightSchedulerDetails, {
   type AutoScheduleResponse,
   type Flight,
 } from './FlightSchedulerDetails';
+import { useToast } from '../../components/ToastProvider';
 import { authFetch, getAuthSession } from '../Api/apiService';
 
 /* ============================================================================
@@ -337,6 +338,7 @@ export const FlightSchedulerDashboard: FC = () => {
     useState<PendingFlightStatusAction | null>(null);
   const [statusReason, setStatusReason] = useState('');
   const [savingStatus, setSavingStatus] = useState(false);
+  const { notify } = useToast();
 
   /* -------------------------------------------------------------------------
    * CHARGEMENT
@@ -454,28 +456,21 @@ export const FlightSchedulerDashboard: FC = () => {
 
       if (apply) {
         setPreviewScenario(null);
-        setMessage({
-          type: 'success',
-          text: result.message || 'La programmation a été appliquée.',
-        });
+        notify('success', result.message || 'La programmation a été appliquée.');
         await fetchData();
         return;
       }
 
       setPreviewScenario(result);
       const unassigned = result.metrics.unassignedFlights ?? 0;
-      setMessage({
-        type: unassigned > 0 ? 'info' : 'success',
-        text:
-          unassigned > 0
-            ? `Scénario : ${result.metrics.assignedFlights}/${result.metrics.totalFlights} vols affectés.`
-            : 'Scénario généré avec succès.',
-      });
+      notify(
+        unassigned > 0 ? 'info' : 'success',
+        unassigned > 0
+          ? `Scénario : ${result.metrics.assignedFlights}/${result.metrics.totalFlights} vols affectés.`
+          : 'Scénario généré avec succès.',
+      );
     } catch (error: unknown) {
-      setMessage({
-        type: 'error',
-        text: getFriendlyError(error, 'Erreur de génération.'),
-      });
+      notify('error', getFriendlyError(error, 'Erreur de génération.'));
     } finally {
       setGenerating(false);
       setApplying(false);
@@ -607,19 +602,15 @@ export const FlightSchedulerDashboard: FC = () => {
           : result.notifications.notified > 0
             ? `${result.notifications.notified}/${result.notifications.recipients} membre(s) d’équipage informé(s).`
             : `Le vol est modifié, mais aucun membre d’équipage n’a pu être informé (${result.notifications.failed} échec(s)).`;
-      setMessage({
-        type:
-          result.notifications.failed > 0 ||
+      notify(
+        result.notifications.failed > 0 ||
           result.notifications.recipients === 0
-            ? 'info'
-            : 'success',
-        text: `Le vol ${flight.flightNumber} a été ${statusLabel}. ${notificationMessage}`,
-      });
+          ? 'info'
+          : 'success',
+        `Le vol ${flight.flightNumber} a été ${statusLabel}. ${notificationMessage}`,
+      );
     } catch (error: unknown) {
-      setMessage({
-        type: 'error',
-        text: getFriendlyError(error, 'Impossible de modifier le statut du vol.'),
-      });
+      notify('error', getFriendlyError(error, 'Impossible de modifier le statut du vol.'));
     } finally {
       setSavingStatus(false);
     }

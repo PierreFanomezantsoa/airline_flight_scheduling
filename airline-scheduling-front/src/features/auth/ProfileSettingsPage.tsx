@@ -4,6 +4,7 @@ import {
   updateOwnProfile,
   type PublicUser,
 } from '../Api/apiService';
+import { useToast } from '../../components/ToastProvider';
 
 interface ProfileSettingsPageProps {
   user: Pick<PublicUser, 'userName' | 'email'>;
@@ -25,7 +26,7 @@ export default function ProfileSettingsPage({
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
+  const { notify } = useToast();
   const [isSaving, setIsSaving] = useState(false);
   const requiresCurrentPassword =
     Boolean(newPassword) || email.trim().toLowerCase() !== user.email.toLowerCase();
@@ -33,7 +34,6 @@ export default function ProfileSettingsPage({
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError(null);
-    setSuccess(null);
 
     if (requiresCurrentPassword && !currentPassword) {
       setError('Saisissez votre mot de passe actuel pour modifier l’e-mail ou le mot de passe.');
@@ -61,9 +61,10 @@ export default function ProfileSettingsPage({
       setShowCurrentPassword(false);
       setShowNewPassword(false);
       setShowConfirmPassword(false);
-      setSuccess('Votre profil a été mis à jour.');
+      notify('success', 'Votre profil a été mis à jour.');
     } catch (requestError) {
-      setError(
+      notify(
+        'error',
         requestError instanceof Error
           ? requestError.message
           : 'La mise à jour du profil a échoué.',
@@ -225,12 +226,6 @@ export default function ProfileSettingsPage({
               {error}
             </p>
           )}
-          {success && (
-            <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-700">
-              {success}
-            </p>
-          )}
-
           <div className="flex justify-end border-t border-slate-100 pt-5">
             <button
               type="submit"

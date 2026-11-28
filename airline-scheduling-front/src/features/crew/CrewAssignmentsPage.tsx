@@ -27,6 +27,7 @@ import {
 import { Skeleton } from '../../components/Skeleton';
 import { ActionButton } from '../../components/ActionButton';
 import { RowActionMenu } from '../../components/RowActionMenu';
+import { useToast } from '../../components/ToastProvider';
 import {
   ApiError,
   authFetch,
@@ -433,6 +434,7 @@ function RoleBadge({
 
 export const CrewAssignmentsPage: React.FC = () => {
   const session = useMemo(() => getAuthSession(), []);
+  const { notify } = useToast();
   const currentRole = session?.user?.role;
 
   const canManageCrewAssignments = useMemo(
@@ -740,21 +742,22 @@ export const CrewAssignmentsPage: React.FC = () => {
       );
       setModalOpen(false);
       setEditingId(null);
-      setMessage({
-        type: 'success',
-        title: isEdit ? 'Affectation mise à jour' : 'Affectation enregistrée',
-        text: isEdit
+      notify(
+        'success',
+        isEdit
           ? 'L’affectation équipage a été modifiée avec succès.'
           : 'Le membre d’équipage a été affecté au vol avec succès.',
-      });
+      );
       await loadData(true);
     } catch (error: unknown) {
-      setMessage(
-        getActionMessage(
-          error,
-          'Impossible d’enregistrer l’affectation.',
-          editingId ? 'Modification non enregistrée' : 'Affectation non enregistrée',
-        ),
+      const failure = getActionMessage(
+        error,
+        'Impossible d’enregistrer l’affectation.',
+        editingId ? 'Modification non enregistrée' : 'Affectation non enregistrée',
+      );
+      notify(
+        failure.type,
+        failure.title ? `${failure.title} : ${failure.text}` : failure.text,
       );
     } finally {
       setSaving(false);
@@ -783,19 +786,17 @@ export const CrewAssignmentsPage: React.FC = () => {
     try {
       await requestJson(`${CREW_ASSIGNMENTS_ENDPOINT}/${assignment.refCrewAssign}`, { method: 'DELETE' });
       setAssignmentToDelete(null);
-      setMessage({
-        type: 'success',
-        title: 'Affectation supprimée',
-        text: 'L’affectation a été supprimée avec succès.',
-      });
+      notify('success', 'L’affectation a été supprimée avec succès.');
       await loadData(true);
     } catch (error: unknown) {
-      setMessage(
-        getActionMessage(
-          error,
-          'Impossible de supprimer cette affectation.',
-          'Suppression non réalisée',
-        ),
+      const failure = getActionMessage(
+        error,
+        'Impossible de supprimer cette affectation.',
+        'Suppression non réalisée',
+      );
+      notify(
+        failure.type,
+        failure.title ? `${failure.title} : ${failure.text}` : failure.text,
       );
     } finally {
       setDeletingId(null);

@@ -12,7 +12,6 @@ import type {
 import {
   AlertCircle,
   ArrowRight,
-  CheckCircle2,
   ChevronDown,
   Eye,
   EyeOff,
@@ -29,6 +28,7 @@ import type { LucideIcon } from 'lucide-react';
 
 import myImage from '../../assets/avions.png';
 import isalosysLogo from '../../assets/isalosys.png';
+import { useToast } from '../../components/ToastProvider';
 
 import {
   logIn,
@@ -228,32 +228,6 @@ const GoogleIcon = () => (
 );
 
 // =============================================================================
-// ALERTE
-// =============================================================================
-
-const FormAlert = ({ tone, children }: { tone: 'error' | 'success'; children: ReactNode }) => {
-  const isError = tone === 'error';
-  const Icon = isError ? AlertCircle : CheckCircle2;
-
-  return (
-    <div
-      role={isError ? 'alert' : 'status'}
-      className={`flex items-start gap-3 rounded-md border px-3.5 py-3 text-sm ${
-        isError
-          ? 'border-rose-200 bg-rose-50 text-rose-800'
-          : 'border-[#bfe0d8] bg-[#eef8f5] text-[#25695a]'
-      }`}
-    >
-      <Icon
-        className={`mt-0.5 h-4 w-4 shrink-0 ${isError ? 'text-rose-600' : 'text-[#4a9d8a]'}`}
-        aria-hidden="true"
-      />
-      <span className="leading-relaxed">{children}</span>
-    </div>
-  );
-};
-
-// =============================================================================
 // FORCE DU MOT DE PASSE
 // =============================================================================
 
@@ -378,16 +352,13 @@ export function AuthPage({ onAuthenticate, onGoogleSignIn }: AuthPageProps) {
   const [capsLockOn, setCapsLockOn] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
-  const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
+  const { notify } = useToast();
 
   // ===========================================================================
   // CHAMPS
   // ===========================================================================
 
   const updateField = (key: keyof AuthFormState, value: string) => {
-    setError('');
-    setSuccess('');
     setFieldErrors((current) => (current[key] ? { ...current, [key]: undefined } : current));
     setForm((current) => ({ ...current, [key]: value }));
   };
@@ -408,8 +379,6 @@ export function AuthPage({ onAuthenticate, onGoogleSignIn }: AuthPageProps) {
     if (isLoading) return;
 
     setIsSignUp((current) => !current);
-    setError('');
-    setSuccess('');
     setFieldErrors({});
     setShowPassword(false);
     setForm((current) => ({ ...INITIAL_FORM, email: current.email }));
@@ -471,8 +440,6 @@ export function AuthPage({ onAuthenticate, onGoogleSignIn }: AuthPageProps) {
     event.preventDefault();
     if (isLoading) return;
 
-    setError('');
-    setSuccess('');
     if (!validateForm()) return;
 
     const email = form.email.trim().toLowerCase();
@@ -487,7 +454,10 @@ export function AuthPage({ onAuthenticate, onGoogleSignIn }: AuthPageProps) {
         setIsSignUp(false);
         setShowPassword(false);
         setForm({ ...INITIAL_FORM, email });
-        setSuccess('Compte créé avec succès. Saisissez votre mot de passe pour vous connecter.');
+        notify(
+          'success',
+          'Compte créé avec succès. Saisissez votre mot de passe pour vous connecter.',
+        );
         requestAnimationFrame(() => document.getElementById('password')?.focus());
         return;
       }
@@ -502,9 +472,10 @@ export function AuthPage({ onAuthenticate, onGoogleSignIn }: AuthPageProps) {
       }
 
       saveAuthSession(auth, true);
+      notify('success', 'Connexion réussie.');
       authenticate(auth.user);
     } catch (apiError: unknown) {
-      setError(getFriendlyApiError(apiError));
+      notify('error', getFriendlyApiError(apiError));
     } finally {
       setIsLoading(false);
     }
@@ -513,11 +484,8 @@ export function AuthPage({ onAuthenticate, onGoogleSignIn }: AuthPageProps) {
   const handleGoogleSignIn = async () => {
     if (isLoading) return;
 
-    setError('');
-    setSuccess('');
-
     if (!onGoogleSignIn) {
-      setError("La connexion avec Google n'est pas encore configurée.");
+      notify('error', "La connexion avec Google n'est pas encore configurée.");
       return;
     }
 
@@ -525,7 +493,7 @@ export function AuthPage({ onAuthenticate, onGoogleSignIn }: AuthPageProps) {
     try {
       await onGoogleSignIn();
     } catch (googleError: unknown) {
-      setError(getFriendlyApiError(googleError));
+      notify('error', getFriendlyApiError(googleError));
     } finally {
       setIsLoading(false);
     }
@@ -586,12 +554,6 @@ export function AuthPage({ onAuthenticate, onGoogleSignIn }: AuthPageProps) {
               onSubmit={handleSubmit}
               noValidate
             >
-              {/* Messages serveur */}
-              <div aria-live="polite" className="empty:hidden">
-                {error && <FormAlert tone="error">{error}</FormAlert>}
-                {success && <FormAlert tone="success">{success}</FormAlert>}
-              </div>
-
               {isSignUp && (
                 <InputField
                   label="Nom complet"

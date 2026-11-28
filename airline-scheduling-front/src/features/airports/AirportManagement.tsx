@@ -20,6 +20,7 @@ import {
 import { Skeleton } from '../../components/Skeleton';
 import { ActionButton } from '../../components/ActionButton';
 import { RowActionMenu } from '../../components/RowActionMenu';
+import { useToast } from '../../components/ToastProvider';
 import { ApiError, authFetch, getAuthSession } from '../Api/apiService';
 
 interface Airport {
@@ -95,6 +96,7 @@ function errorMessage(error: unknown): string {
 }
 
 export function AirportManagement() {
+  const { notify } = useToast();
   const canManageAirports = ['Planificateur', 'Regulator'].includes(
     String(getAuthSession()?.user.role ?? ''),
   );
@@ -234,13 +236,10 @@ export function AirportManagement() {
       }
 
       setIsFormOpen(false);
-      setNotice({
-        kind: 'success',
-        message: editingAirport ? 'Aéroport mis à jour.' : 'Aéroport créé.',
-      });
+      notify('success', editingAirport ? 'Aéroport mis à jour.' : 'Aéroport créé.');
       await loadAirports();
     } catch (error: unknown) {
-      setNotice({ kind: 'error', message: errorMessage(error) });
+      notify('error', errorMessage(error));
     } finally {
       setSaving(false);
     }
@@ -255,10 +254,10 @@ export function AirportManagement() {
         method: 'PATCH',
         body: JSON.stringify({ active: true }),
       });
-      setNotice({ kind: 'success', message: 'Aéroport réactivé.' });
+      notify('success', 'Aéroport réactivé.');
       await loadAirports();
     } catch (error: unknown) {
-      setNotice({ kind: 'error', message: errorMessage(error) });
+      notify('error', errorMessage(error));
     } finally {
       setActionIata(null);
     }
@@ -290,11 +289,11 @@ export function AirportManagement() {
       await requestAirport<Airport>(`/airports/${confirmDialog.airport.refAirport}`, {
         method: 'DELETE',
       });
-      setNotice({ kind: 'success', message: 'Aéroport désactivé.' });
+      notify('success', 'Aéroport désactivé.');
       setConfirmDialog(EMPTY_CONFIRM);
       await loadAirports();
     } catch (error: unknown) {
-      setNotice({ kind: 'error', message: errorMessage(error) });
+      notify('error', errorMessage(error));
       setConfirmDialog((prev) => ({ ...prev, isLoading: false }));
     } finally {
       setActionIata(null);

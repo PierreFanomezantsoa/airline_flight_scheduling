@@ -11,12 +11,11 @@ import {
   Trash2,
   RefreshCw,
   Loader,
-  AlertCircle,
-  X,
 } from 'lucide-react';
 import { Skeleton } from '../../components/Skeleton';
 import { ActionButton } from '../../components/ActionButton';
 import { RowActionMenu } from '../../components/RowActionMenu';
+import { useToast } from '../../components/ToastProvider';
 
 import { fleetService } from './fleetService';
 import type {
@@ -68,12 +67,6 @@ const CRITICAL_THRESHOLD_HOURS = 500;
 /* ============================================================================
  * TYPES
  * ========================================================================== */
-
-interface ToastState {
-  id: number;
-  message: string;
-  type: 'success' | 'error';
-}
 
 interface ModalState {
   isOpen: boolean;
@@ -133,34 +126,19 @@ export const FleetManagement: React.FC = () => {
   const [isSaving, setIsSaving] = useState(false);
   const [form, setForm] = useState<CreateAircraftDto>(DEFAULT_FORM_STATE);
 
-  /* Toasts + Modal */
-  const [toasts, setToasts] = useState<ToastState[]>([]);
+  const { notify } = useToast();
+  const showToast = useCallback(
+    (message: string, type: 'success' | 'error') => notify(type, message),
+    [notify],
+  );
+
+  /* Modal */
   const [modal, setModal] = useState<ModalState>({
     isOpen: false,
     type: null,
     refAircraft: null,
     aircraftRegistration: null,
   });
-
-  /* -------------------------------------------------------------------------
-   * TOASTS
-   * ----------------------------------------------------------------------- */
-
-  const showToast = useCallback(
-    (message: string, type: 'success' | 'error') => {
-      // ID unique (evite les collisions si 2 toasts en même ms)
-      const id = Date.now() + Math.random();
-      setToasts((prev) => [...prev, { id, message, type }]);
-      window.setTimeout(() => {
-        setToasts((prev) => prev.filter((t) => t.id !== id));
-      }, 4000);
-    },
-    [],
-  );
-
-  const dismissToast = (id: number) => {
-    setToasts((prev) => prev.filter((t) => t.id !== id));
-  };
 
   /* -------------------------------------------------------------------------
    * CHARGEMENT DES DONNÉES
@@ -331,35 +309,6 @@ export const FleetManagement: React.FC = () => {
 
   return (
     <div className="relative mx-auto max-w-350 space-y-6 p-4 md:p-6">
-      {/* ═══════════════════════ TOASTS ═══════════════════════ */}
-      <div className="pointer-events-none fixed right-5 top-5 z-50 flex w-full max-w-md flex-col gap-3">
-        {toasts.map((t) => (
-          <div
-            key={t.id}
-            className={`pointer-events-auto flex transform items-start gap-3 rounded-2xl border p-4 shadow-xl transition-all duration-300 ${
-              t.type === 'success'
-                ? 'border-emerald-100 bg-white text-emerald-900 shadow-emerald-100/40'
-                : 'border-rose-100 bg-white text-rose-900 shadow-rose-100/40'
-            }`}
-          >
-            {t.type === 'success' ? (
-              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-500" />
-            ) : (
-              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-500" />
-            )}
-            <p className="flex-1 pr-2 text-sm font-semibold">{t.message}</p>
-            <button
-              type="button"
-              onClick={() => dismissToast(t.id)}
-              className="text-slate-400 transition hover:text-slate-600"
-              aria-label="Fermer"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        ))}
-      </div>
-
       {/* ═══════════════════════ STATISTIQUES ═══════════════════════ */}
       <FleetStatistics stats={stats} isLoading={isLoading} />
 

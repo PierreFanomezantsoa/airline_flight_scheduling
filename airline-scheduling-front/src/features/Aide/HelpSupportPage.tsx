@@ -2,13 +2,13 @@ import React, {
   useMemo,
   useState,
 } from 'react';
+import { useToast } from '../../components/ToastProvider';
 
 import {
   Activity,
   AlertCircle,
   AlertTriangle,
   BookOpen,
-  CheckCircle2,
   ChevronDown,
   ChevronRight,
   ChevronUp,
@@ -679,7 +679,7 @@ const HelpSupportPage: React.FC = () => {
   const [supportForm, setSupportForm] = useState<SupportForm>({
     subject: '', category: 'GENERAL', priority: 'MEDIUM', description: '',
   });
-  const [supportSuccess, setSupportSuccess] = useState('');
+  const { notify } = useToast();
   const [supportError, setSupportError] = useState('');
   const [sending, setSending] = useState(false);
 
@@ -728,7 +728,6 @@ const HelpSupportPage: React.FC = () => {
   const handleSubmitSupport = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setSupportError('');
-    setSupportSuccess('');
 
     if (!supportForm.subject.trim() || !supportForm.description.trim()) {
       setSupportError('Veuillez renseigner le sujet et la description de votre demande.');
@@ -755,10 +754,13 @@ const HelpSupportPage: React.FC = () => {
         }
       }
       localStorage.setItem(SUPPORT_STORAGE_KEY, JSON.stringify([ticket, ...previous].slice(0, 20)));
-      setSupportSuccess(`Votre demande ${ticket.id} a été enregistrée dans ce navigateur. Elle n'a pas encore été transmise à une équipe de support.`);
+      notify(
+        'success',
+        `Votre demande ${ticket.id} a été enregistrée dans ce navigateur. Elle n'a pas encore été transmise à une équipe de support.`,
+      );
       setSupportForm({ subject: '', category: 'GENERAL', priority: 'MEDIUM', description: '' });
     } catch {
-      setSupportError('Impossible d’enregistrer votre demande dans ce navigateur.');
+      notify('error', 'Impossible d’enregistrer votre demande dans ce navigateur.');
     } finally {
       setSending(false);
     }
@@ -879,7 +881,6 @@ const HelpSupportPage: React.FC = () => {
             </div>
             <div className="grid min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:grid-cols-[minmax(0,1fr)_300px]">
               <form className="space-y-5 p-5 sm:p-8" onSubmit={handleSubmitSupport}>
-                {supportSuccess && <div role="status" className="flex gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm leading-6 text-emerald-900"><CheckCircle2 className="mt-1 h-4 w-4 shrink-0" />{supportSuccess}</div>}
                 {supportError && <div role="alert" className="flex gap-2 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800"><AlertCircle className="h-4 w-4 shrink-0" />{supportError}</div>}
                 <label className="block space-y-2">
                   <span className="text-sm font-semibold text-slate-800">Sujet de votre demande *</span>

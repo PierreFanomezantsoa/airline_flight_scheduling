@@ -12,6 +12,7 @@ import {
   Users,
 } from 'lucide-react';
 import { Skeleton } from '../../components/Skeleton';
+import { useToast } from '../../components/ToastProvider';
 import { useCrewAssignments } from './useCrewAssignments';
 import { ApiError } from '../Api/apiService';
 import { SearchableDropdown } from './SearchableDropdown';
@@ -198,6 +199,7 @@ function StatusDot({ status }: { status: 'available' | 'assigned' | 'rest' }) {
  * ========================================================================== */
 
 export const CrewAssignment: React.FC = () => {
+  const { notify } = useToast();
   const { flights, crew, loading, error: apiError, assignCrewMember } = useCrewAssignments();
 
   const [selectedFlightId, setSelectedFlightId] = useState<string>('');
@@ -266,16 +268,10 @@ export const CrewAssignment: React.FC = () => {
     try {
       setSubmitting(true);
       await assignCrewMember(refFlight, member.refUser, restHours);
-      setFeedback({
-        type: 'success',
-        msg: `Affectation validée avec succès pour ${member.userName}.`,
-      });
+      notify('success', `Affectation validée avec succès pour ${member.userName}.`);
       setSelectedMemberId('');
     } catch (err: unknown) {
-      setFeedback({
-        type: 'error',
-        msg: getFriendlyError(err),
-      });
+      notify('error', getFriendlyError(err));
     } finally {
       setSubmitting(false);
     }

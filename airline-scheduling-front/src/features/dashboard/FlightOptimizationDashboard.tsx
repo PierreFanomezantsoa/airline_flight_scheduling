@@ -14,6 +14,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { Skeleton } from '../../components/Skeleton';
+import { useToast } from '../../components/ToastProvider';
 import { getAuthSession, pythonRequestJson } from '../Api/apiService';
 /* ============================================================================
  * CENTRE CONFLITS & OPTIMISATION — API Python / Flask :5000
@@ -181,7 +182,7 @@ export const FlightOptimizationDashboard: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [optimizing, setOptimizing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
+  const { notify: showToast } = useToast();
   const [lastScanAt, setLastScanAt] = useState<Date | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [severityFilter, setSeverityFilter] =
@@ -189,7 +190,7 @@ export const FlightOptimizationDashboard: React.FC = () => {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [showOptimizationConfirm, setShowOptimizationConfirm] = useState(false);
-  const loadConflicts = useCallback(async (silent = false) => {
+  const loadConflicts = useCallback(async (silent = false, notify = false) => {
     if (!silent) setLoading(true);
     try {
       if (!silent) setError(null);
@@ -199,39 +200,49 @@ export const FlightOptimizationDashboard: React.FC = () => {
       setConflictResult(conflicts);
       setLastScanAt(new Date());
       setError(null);
+      if (notify) {
+        showToast(
+          'success',
+          `Analyse terminée : ${conflicts.totalConflicts} conflit(s) détecté(s).`,
+        );
+      }
     } catch (loadError: unknown) {
       console.error('Erreur détection conflits :', loadError);
       if (!silent) {
-        setError(
-          getFriendlyError(
-            loadError,
-            'Impossible de charger les conflits détectés par le moteur Python.',
-          ),
+        const message = getFriendlyError(
+          loadError,
+          'Impossible de charger les conflits détectés par le moteur Python.',
         );
+        if (notify) {
+          showToast('error', message);
+        } else {
+          setError(message);
+        }
       }
     } finally {
       if (!silent) setLoading(false);
     }
-  }, []);
+  }, [showToast]);
   const runOptimization = useCallback(async () => {
     if (!canOptimize || optimizing) return;
     setShowOptimizationConfirm(false);
     setOptimizing(true);
     setError(null);
-    setSuccess(null);
     try {
       const result = await pythonRequestJson<OptimizationResult>(
         '/flights/optimize',
         { method: 'POST' },
       );
       setOptimizationResult(result);
-      setSuccess(
-        `${result.resolvedConflicts} conflit(s) résolu(s), ${result.unresolvedConflicts} non résolu(s), ${result.conflictsAfter} restant(s).`,
+      showToast(
+        'success',
+        `Optimisation terminée : ${result.resolvedConflicts} conflit(s) résolu(s), ${result.unresolvedConflicts} non résolu(s), ${result.conflictsAfter} restant(s).`,
       );
       await loadConflicts(true);
     } catch (optimizationError: unknown) {
       console.error('Erreur optimisation :', optimizationError);
-      setError(
+      showToast(
+        'error',
         getFriendlyError(
           optimizationError,
           'Impossible d’exécuter l’optimisation.',
@@ -240,7 +251,7 @@ export const FlightOptimizationDashboard: React.FC = () => {
     } finally {
       setOptimizing(false);
     }
-  }, [canOptimize, loadConflicts, optimizing]);
+  }, [canOptimize, loadConflicts, optimizing, showToast]);
   useEffect(() => {
     void loadConflicts(false);
   }, [loadConflicts]);
@@ -319,7 +330,7 @@ export const FlightOptimizationDashboard: React.FC = () => {
           <div className="grid w-full grid-cols-2 gap-2 rounded-2xl  p-3  sm:flex sm:w-auto sm:justify-end sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none">
             <button
               type="button"
-              onClick={() => void loadConflicts(false)}
+              onClick={() => void loadConflicts(false, true)}
               disabled={loading || optimizing}
               className={`${BTN_SECONDARY} w-full min-w-0 rounded-xl px-3 sm:w-auto sm:px-4`}
             >
@@ -355,14 +366,6 @@ export const FlightOptimizationDashboard: React.FC = () => {
             title="Erreur d’analyse"
             message={error}
             onClose={() => setError(null)}
-          />
-        )}
-        {success && (
-          <AlertBox
-            tone="success"
-            title="Optimisation terminée"
-            message={success}
-            onClose={() => setSuccess(null)}
           />
         )}
         <section className={`${SURFACE} overflow-hidden border-0 md:border md:border-slate-200`}>

@@ -37,6 +37,7 @@ import {
 import { Skeleton } from '../../components/Skeleton';
 import { ActionButton } from '../../components/ActionButton';
 import { RowActionMenu } from '../../components/RowActionMenu';
+import { useToast } from '../../components/ToastProvider';
 
 import {
   ApiError,
@@ -472,6 +473,7 @@ function AlertBanner({
 // =============================================================================
 
 export function AircraftManagement() {
+  const { notify } = useToast();
   const canManageAircraft = ['Planificateur', 'Maintenance_Engineer'].includes(
     String(getAuthSession()?.user.role ?? ''),
   );
@@ -822,10 +824,7 @@ export function AircraftManagement() {
             }),
           },
         );
-        setNotice({
-          kind: 'success',
-          message: `L’aéronef ${commonPayload.registration} a été mis à jour.`,
-        });
+        notify('success', `L’aéronef ${commonPayload.registration} a été mis à jour.`);
       } else {
         await requestJson<Aircraft>('/fleet/aircrafts', {
           method: 'POST',
@@ -834,23 +833,20 @@ export function AircraftManagement() {
             refAircraftType: formData.refAircraftType || undefined,
           }),
         });
-        setNotice({
-          kind: 'success',
-          message: `L’aéronef ${commonPayload.registration} a été créé.`,
-        });
+        notify('success', `L’aéronef ${commonPayload.registration} a été créé.`);
       }
 
       setIsModalOpen(false);
       setEditingAircraft(null);
       await loadData(undefined, true);
     } catch (error: unknown) {
-      setNotice({
-        kind: 'error',
-        message: getErrorMessage(
+      notify(
+        'error',
+        getErrorMessage(
           error,
           "Impossible d'enregistrer l'aircraft.",
         ),
-      });
+      );
     } finally {
       setSubmitting(false);
     }
@@ -878,17 +874,11 @@ export function AircraftManagement() {
         { method: 'DELETE' },
       );
 
-      setNotice({
-        kind: 'success',
-        message: `L’aéronef ${aircraft.registration} a été retiré de la flotte.`,
-      });
+      notify('success', `L’aéronef ${aircraft.registration} a été retiré de la flotte.`);
 
       await loadData(undefined, true);
     } catch (error: unknown) {
-      setNotice({
-        kind: 'error',
-        message: getErrorMessage(error, "Impossible de retirer l'aircraft."),
-      });
+      notify('error', getErrorMessage(error, "Impossible de retirer l'aircraft."));
     } finally {
       setActionAircraftId(null);
     }
@@ -929,20 +919,17 @@ export function AircraftManagement() {
       );
 
       setMaintenanceAircraft(null);
-      setNotice({
-        kind: 'success',
-        message: `Maintenance de ${aircraft.registration} réinitialisée avec succès.`,
-      });
+      notify('success', `Maintenance de ${aircraft.registration} réinitialisée avec succès.`);
 
       await loadData(undefined, true);
     } catch (error: unknown) {
-      setNotice({
-        kind: 'error',
-        message: getErrorMessage(
+      notify(
+        'error',
+        getErrorMessage(
           error,
           'Impossible de réinitialiser la maintenance.',
         ),
-      });
+      );
     } finally {
       setActionAircraftId(null);
     }
@@ -979,20 +966,17 @@ export function AircraftManagement() {
       const registration = hoursAircraft.registration;
       setHoursAircraft(null);
       setFlightHours('');
-      setNotice({
-        kind: 'success',
-        message: `${formatNumber(hours)} h ajoutée(s) à ${registration}.`,
-      });
+      notify('success', `${formatNumber(hours)} h ajoutée(s) à ${registration}.`);
 
       await loadData(undefined, true);
     } catch (error: unknown) {
-      setNotice({
-        kind: 'error',
-        message: getErrorMessage(
+      notify(
+        'error',
+        getErrorMessage(
           error,
           "Impossible d'ajouter les heures de flight.",
         ),
-      });
+      );
     } finally {
       setSubmitting(false);
     }

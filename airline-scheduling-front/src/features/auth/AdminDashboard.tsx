@@ -14,6 +14,7 @@ import {
 
 import { useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
+import { useToast } from '../../components/ToastProvider';
 
 import myImage from '../../assets/avions12.png';
 
@@ -161,6 +162,7 @@ export function AdminDashboard({
   onAuthenticate,
   onBack,
 }: AdminDashboardProps) {
+  const { notify } = useToast();
   const [form, setForm] = useState<AdminForm>(INITIAL_FORM);
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -270,6 +272,7 @@ export function AdminDashboard({
         true,
       );
 
+      notify('success', 'Connexion administrateur réussie.');
       onAuthenticate({
         refUser: auth.user.refUser,
         userName: auth.user.userName,
@@ -277,9 +280,7 @@ export function AdminDashboard({
         role: auth.user.role,
       });
     } catch (apiError: unknown) {
-      setError(
-        getFriendlyError(apiError),
-      );
+      notify('error', getFriendlyError(apiError));
     } finally {
       setIsLoading(false);
     }

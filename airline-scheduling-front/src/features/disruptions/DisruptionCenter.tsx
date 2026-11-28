@@ -17,6 +17,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { Skeleton } from '../../components/Skeleton';
+import { useToast } from '../../components/ToastProvider';
 import ConflictCard from './ConflictCard';
 import { pythonRequestJson } from '../Api/apiService';
 
@@ -187,11 +188,6 @@ interface OptimizationResponse {
   conflictsAfter: number;
   remainingConflicts: MLConflict[];
   model: { algorithm: string; version: string };
-}
-
-interface MessageState {
-  type: 'success' | 'error' | 'info';
-  text: string;
 }
 
 /* ============================================================
@@ -393,6 +389,7 @@ const MetricCard: React.FC<MetricCardProps> = ({
  * ========================================================== */
 
 export const DisruptionCenter: React.FC = () => {
+  const { notify } = useToast();
   const [conflicts, setConflicts] = useState<MLConflict[]>([]);
   const [model, setModel] = useState<ConflictModelInfo | null>(null);
   const [loading, setLoading] = useState(true);
@@ -400,7 +397,6 @@ export const DisruptionCenter: React.FC = () => {
   const [optimizing, setOptimizing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [weatherWarning, setWeatherWarning] = useState<string | null>(null);
-  const [message, setMessage] = useState<MessageState | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedSeverity, setSelectedSeverity] = useState('ALL');
   const [selectedType, setSelectedType] = useState('ALL');
@@ -469,7 +465,6 @@ export const DisruptionCenter: React.FC = () => {
   const handleOptimize = async () => {
     if (optimizing) return;
     setOptimizing(true);
-    setMessage(null);
     setOptimizationResult(null);
     try {
       const payload = await pythonRequestJson<OptimizationResponse>(
@@ -482,21 +477,20 @@ export const DisruptionCenter: React.FC = () => {
           ? payload.remainingConflicts
           : [],
       );
-      setMessage({
-        type: payload.unresolvedConflicts > 0 ? 'info' : 'success',
-        text:
-          `${payload.resolvedConflicts} conflit(s) résolu(s), ` +
+      notify(
+        payload.unresolvedConflicts > 0 ? 'info' : 'success',
+        `${payload.resolvedConflicts} conflit(s) résolu(s), ` +
           `${payload.unresolvedConflicts} non résolu(s). ` +
           `${payload.conflictsBefore} → ${payload.conflictsAfter} conflit(s).`,
-      });
+      );
     } catch (currentError: unknown) {
-      setMessage({
-        type: 'error',
-        text: getFriendlyError(
+      notify(
+        'error',
+        getFriendlyError(
           currentError,
           'Impossible de lancer l’optimisation Python.',
         ),
-      });
+      );
     } finally {
       setOptimizing(false);
     }
@@ -706,39 +700,6 @@ export const DisruptionCenter: React.FC = () => {
             className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-800"
           >
             {weatherWarning}
-          </div>
-        )}
-
-        {/* MESSAGE */}
-        {message && (
-          <div
-            role="alert"
-            className={`flex items-start justify-between gap-3 rounded-2xl border p-3.5 shadow-sm ${
-              message.type === 'success'
-                ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
-                : message.type === 'info'
-                  ? 'border-sky-200 bg-sky-50 text-sky-900'
-                  : 'border-rose-200 bg-rose-50 text-rose-900'
-            }`}
-          >
-            <div className="flex min-w-0 items-start gap-2.5">
-              {message.type === 'success' ? (
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-              ) : (
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-              )}
-              <p className="text-xs font-semibold leading-5 sm:text-sm">
-                {message.text}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setMessage(null)}
-              aria-label="Fermer"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition hover:bg-black/5"
-            >
-              <X className="h-4 w-4" />
-            </button>
           </div>
         )}
 
