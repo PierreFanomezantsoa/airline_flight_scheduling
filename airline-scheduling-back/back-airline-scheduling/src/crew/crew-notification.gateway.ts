@@ -9,7 +9,6 @@ import {
 import { createHmac, timingSafeEqual } from 'crypto';
 import { Namespace, Socket } from 'socket.io';
 import { SessionUser } from '../auth/interfaces/session-user.interface';
-import { FlightStatus } from '../common/enums/airline.enums';
 import { CrewAssignment } from './entities/crew-assignment.entity';
 import { getCrewRoleLabel } from './utils/crew-role-label.util';
 
@@ -24,6 +23,7 @@ import { getCrewRoleLabel } from './utils/crew-role-label.util';
       'http://localhost:3000',
       'http://127.0.0.1:3000',
       'https://airline-flight.54.156.21.207.nip.io',
+      'https://airline-flight.duckdns.org',
     ],
     credentials: true,
   },
@@ -119,37 +119,26 @@ export class CrewNotificationGateway
     return true;
   }
 
-  async emitFlightStatusUpdate(
-    assignment: CrewAssignment,
-    status: FlightStatus.CANCELLED | FlightStatus.SUSPENDED,
-    reason: string,
+  /**
+   * Pousse une notification in-app déjà persistée vers le membre d'équipage
+   * (room privée). Retourne false s'il n'est pas connecté : il la retrouvera
+   * via GET /crew-notifications/me à sa prochaine connexion.
+   */
+  async emitCrewNotification(
+    refUser: string,
+    notification: Record<string, unknown>,
   ): Promise<boolean> {
-    const room = this.userRoom(assignment.refUser);
+    const room = this.userRoom(refUser);
     const sockets = await this.server.in(room).fetchSockets();
     if (sockets.length === 0) return false;
 
-    const flight = assignment.flight;
-    const statusLabel =
-      status === FlightStatus.CANCELLED ? 'annulé' : 'suspendu';
-    const emittedAt = new Date().toISOString();
-
-    this.server.to(room).emit('crew:flight-status-update', {
-      type: 'CREW_FLIGHT_STATUS_UPDATE',
-      id: `${assignment.refCrewAssign}-${status}-${emittedAt}`,
-      refCrewAssign: assignment.refCrewAssign,
-      refFlight: assignment.refFlight,
-      flightNumber: flight.flightNumber,
-      status,
-      reason,
-      crewRole: getCrewRoleLabel(String(assignment.crewRole)),
-      depAirportCode: flight.depAirportCode,
-      arrAirportCode: flight.arrAirportCode,
-      departureTime: flight.departureTime.toISOString(),
-      arrivalTime: flight.arrivalTime.toISOString(),
-      message: `Le vol ${flight.flightNumber} a été ${statusLabel}. Motif : ${reason}`,
-      emittedAt,
+    this.server.to(room).emit('crew:notification', {
+      ...notification,
+      emittedAt: new Date().toISOString(),
     });
-
+    this.logger.log(
+      `Notification in-app « ${String(notification.type)} » poussée à ${refUser}.`,
+    );
     return true;
   }
 

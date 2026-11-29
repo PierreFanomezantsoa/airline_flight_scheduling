@@ -15,8 +15,11 @@ import { User } from '../users/entities/user.entity';
 import { CreateCrewAssignmentDto } from './dto/create-crew-assignment.dto';
 import { UpdateCrewAssignmentDto } from './dto/update-crew-assignment.dto';
 import { CrewAssignment } from './entities/crew-assignment.entity';
-import { CrewEmailNotificationService } from './crew-email-notification.service';
-import { CrewNotificationGateway } from './crew-notification.gateway';
+import {
+  CrewEmailNotificationService,
+  CrewNotificationResult,
+} from './crew-email-notification.service';
+import { CrewInAppNotificationService } from './crew-in-app-notification.service';
 
 @Injectable()
 export class CrewService {
@@ -30,7 +33,7 @@ export class CrewService {
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
     private readonly crewEmailNotificationService: CrewEmailNotificationService,
-    private readonly realtimeNotificationGateway: CrewNotificationGateway,
+    private readonly inAppNotificationService: CrewInAppNotificationService,
     @Optional()
     private readonly networkConfigurationService?: NetworkConfigurationService,
   ) {}
@@ -106,31 +109,33 @@ export class CrewService {
 
     const deliveryResults = await Promise.all(
       assignments.map(async (assignment) => {
-        const [email, realtime] = await Promise.allSettled([
+        const [email, inApp] = await Promise.allSettled([
           this.crewEmailNotificationService.sendFlightStatusUpdate(
             assignment,
             status,
             reason,
           ),
-          this.realtimeNotificationGateway.emitFlightStatusUpdate(
+          this.inAppNotificationService.notifyFlightStatus(
             assignment,
             status,
             reason,
           ),
         ]);
 
+        // La notification in-app persistée compte comme remise : le membre
+        // la verra en temps réel s'il est connecté, sinon à sa reconnexion.
         const notified =
           (email.status === 'fulfilled' && email.value.sent) ||
-          (realtime.status === 'fulfilled' && realtime.value);
+          (inApp.status === 'fulfilled' && inApp.value.persisted);
 
         if (!notified) {
           const errors = [
             email.status === 'rejected'
               ? String(email.reason)
               : email.value.error,
-            realtime.status === 'rejected'
-              ? String(realtime.reason)
-              : undefined,
+            inApp.status === 'rejected'
+              ? String(inApp.reason)
+              : inApp.value.error,
           ].filter(Boolean);
           this.logger.warn(
             `Aucun canal de notification n'a abouti pour ${assignment.user.email} ` +
@@ -192,10 +197,26 @@ export class CrewService {
     assignment: CrewAssignment,
     updated: boolean,
   ): Promise<void> {
-    const result = updated
-      ? await this.crewEmailNotificationService.sendAssignmentUpdated(assignment)
-      : await this.crewEmailNotificationService.sendAssignmentCreated(assignment);
+    const [emailOutcome, inAppOutcome] = await Promise.allSettled([
+      updated
+        ? this.crewEmailNotificationService.sendAssignmentUpdated(assignment)
+        : this.crewEmailNotificationService.sendAssignmentCreated(assignment),
+      this.inAppNotificationService.notifyAssignment(assignment, updated),
+    ]);
 
+    const result: CrewNotificationResult =
+      emailOutcome.status === 'fulfilled'
+        ? emailOutcome.value
+        : { sent: false, error: String(emailOutcome.reason) };
+
+    if (inAppOutcome.status === 'rejected') {
+      this.logger.warn(
+        `Notification in-app d'affectation impossible pour ${assignment.refUser} : ` +
+          String(inAppOutcome.reason),
+      );
+    }
+
+    // Le suivi existant reste celui du canal e-mail.
     assignment.notificationStatus = result.sent
       ? 'SENT'
       : result.disabled

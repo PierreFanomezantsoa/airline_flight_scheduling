@@ -12,7 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { io, type Socket } from 'socket.io-client';
-import { getAuthSession } from '../Api/apiService';
+import { authFetch, getAuthSession } from '../Api/apiService';
 
 type CrewNotificationBellProps = {
   userRef: string;
@@ -21,7 +21,11 @@ type CrewNotificationBellProps = {
 type CrewReminderPayload = {
   id?: string;
   type?: string;
+  title?: string;
   message?: string;
+  read?: boolean;
+  depAirportCode?: string;
+  arrAirportCode?: string;
   flightNumber?: string;
   refFlight?: string;
   status?: string;
@@ -56,6 +60,8 @@ type CrewNotification = {
   remainingMinutes?: number;
   createdAt: string;
   read: boolean;
+  /** Notification enregistrée côté serveur (lecture/suppression synchronisées). */
+  persisted?: boolean;
 };
 
 type AuthSessionLike = {
@@ -64,7 +70,40 @@ type AuthSessionLike = {
   access_token?: string;
 };
 
-const MAX_NOTIFICATIONS = 20;
+const MAX_NOTIFICATIONS = 50;
+
+const PERSISTED_TYPES = new Set([
+  'CREW_ASSIGNMENT_CREATED',
+  'CREW_ASSIGNMENT_UPDATED',
+  'CREW_FLIGHT_STATUS_UPDATE',
+]);
+
+// API des notifications in-app persistées (NestJS, utilisateur connecté).
+async function fetchServerNotifications(): Promise<CrewReminderPayload[]> {
+  const response = await authFetch('/crew-notifications/me', { method: 'GET' });
+  if (!response.ok) return [];
+  const payload: unknown = await response.json();
+  return Array.isArray(payload) ? (payload as CrewReminderPayload[]) : [];
+}
+
+function syncServer(path: string, method: 'PATCH' | 'DELETE'): void {
+  authFetch(path, { method }).catch((error: unknown) => {
+    console.warn('[Notifications équipage] Synchronisation impossible :', error);
+  });
+}
+
+function mergeNotifications(
+  current: CrewNotification[],
+  incoming: CrewNotification[],
+): CrewNotification[] {
+  const byId = new Map(current.map((item) => [item.id, item]));
+  for (const item of incoming) {
+    byId.set(item.id, item);
+  }
+  return [...byId.values()]
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, MAX_NOTIFICATIONS);
+}
 
 function getSocketBaseUrl(): string {
   const configuredUrl = String(
@@ -233,6 +272,9 @@ function createNotification(
   payload: CrewReminderPayload,
 ): CrewNotification {
   const isStatusUpdate = payload.type === 'CREW_FLIGHT_STATUS_UPDATE';
+  const isAssignment =
+    payload.type === 'CREW_ASSIGNMENT_CREATED' ||
+    payload.type === 'CREW_ASSIGNMENT_UPDATED';
   const flightNumber =
     payload.flightNumber ??
     payload.flight?.flightNumber ??
@@ -255,7 +297,9 @@ function createNotification(
     payload.status === 'Suspended' ? 'suspendu' : 'annulé';
   const fallbackMessage = isStatusUpdate
     ? `Le vol ${flightNumber} a été ${statusLabel}. Motif : ${payload.reason ?? 'non précisé'}.`
-    : `Votre prise de service pour le vol ${flightNumber} approche${thresholdText}.`;
+    : isAssignment
+      ? `Vous avez été affecté(e) au vol ${flightNumber}.`
+      : `Votre prise de service pour le vol ${flightNumber} approche${thresholdText}.`;
 
   const id =
     payload.id ??
@@ -272,11 +316,15 @@ function createNotification(
 
   return {
     id,
-    title: isStatusUpdate
-      ? payload.status === 'Suspended'
-        ? 'Vol suspendu'
-        : 'Vol annulé'
-      : 'Rappel de prise de service',
+    title:
+      payload.title?.trim() ||
+      (isStatusUpdate
+        ? payload.status === 'Suspended'
+          ? 'Vol suspendu'
+          : 'Vol annulé'
+        : isAssignment
+          ? 'Nouvelle affectation'
+          : 'Rappel de prise de service'),
     message:
       payload.message?.trim() ||
       fallbackMessage,
@@ -296,7 +344,8 @@ function createNotification(
     createdAt:
       payload.createdAt ??
       new Date().toISOString(),
-    read: false,
+    read: payload.read === true,
+    persisted: PERSISTED_TYPES.has(payload.type ?? '') && Boolean(payload.id),
   };
 }
 
@@ -367,13 +416,14 @@ export default function CrewNotificationBell({
     [notifications],
   );
 
-  useEffect(() => {
-    setNotifications(
-      loadNotifications(userRef),
-    );
-
+  // Changement d'utilisateur : on recharge sa liste pendant le rendu
+  // (évite un setState synchrone dans un effet).
+  const [loadedUserRef, setLoadedUserRef] = useState(userRef);
+  if (loadedUserRef !== userRef) {
+    setLoadedUserRef(userRef);
+    setNotifications(loadNotifications(userRef));
     setIsOpen(false);
-  }, [userRef]);
+  }
 
   useEffect(() => {
     try {
@@ -415,8 +465,33 @@ export default function CrewNotificationBell({
 
     socketRef.current = socket;
 
+    let cancelled = false;
+
+    // Récupère les notifications persistées (reçues hors ligne ou avant un
+    // rechargement), au montage puis à chaque (re)connexion du socket.
+    const loadServerNotifications = () => {
+      fetchServerNotifications()
+        .then((items) => {
+          if (cancelled) return;
+          const serverNotifications = items.map(createNotification);
+          setNotifications((current) =>
+            mergeNotifications(
+              // Les notifications persistées supprimées côté serveur disparaissent.
+              current.filter((item) => !item.persisted),
+              serverNotifications,
+            ),
+          );
+        })
+        .catch((error: unknown) => {
+          console.warn('[Notifications équipage] Chargement impossible :', error);
+        });
+    };
+
+    loadServerNotifications();
+
     socket.on('connect', () => {
       setIsConnected(true);
+      loadServerNotifications();
     });
 
     socket.on('disconnect', () => {
@@ -440,10 +515,16 @@ export default function CrewNotificationBell({
       });
     };
 
+    // Rappels T-2 h / T-1 h (non persistés côté serveur).
     socket.on('crew:departure-reminder', addNotification);
-    socket.on('crew:flight-status-update', addNotification);
+    // Affectation, vol suspendu, vol annulé (persistés côté serveur).
+    socket.on('crew:notification', (payload: CrewReminderPayload) => {
+      const notification = createNotification(payload);
+      setNotifications((current) => mergeNotifications(current, [notification]));
+    });
 
     return () => {
+      cancelled = true;
       socket.removeAllListeners();
       socket.disconnect();
       socketRef.current = null;
@@ -476,6 +557,9 @@ export default function CrewNotificationBell({
   }, [isOpen]);
 
   const markAllAsRead = () => {
+    if (notifications.some((item) => item.persisted && !item.read)) {
+      syncServer('/crew-notifications/me/read-all', 'PATCH');
+    }
     setNotifications(
       (current) =>
         current.map(
@@ -490,6 +574,10 @@ export default function CrewNotificationBell({
   const markAsRead = (
     id: string,
   ) => {
+    const target = notifications.find((item) => item.id === id);
+    if (target?.persisted && !target.read) {
+      syncServer(`/crew-notifications/${encodeURIComponent(id)}/read`, 'PATCH');
+    }
     setNotifications(
       (current) =>
         current.map(
@@ -505,6 +593,9 @@ export default function CrewNotificationBell({
   };
 
   const clearNotifications = () => {
+    if (notifications.some((item) => item.persisted)) {
+      syncServer('/crew-notifications/me', 'DELETE');
+    }
     setNotifications([]);
   };
 
@@ -583,7 +674,7 @@ export default function CrewNotificationBell({
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 id="crew-notifications-title" className="text-base font-bold text-slate-900">
-                    Rappels de vol
+                    Notifications équipage
                   </h2>
 
                   {unreadCount > 0 && (
@@ -643,11 +734,11 @@ export default function CrewNotificationBell({
                 </div>
 
                 <p className="mt-3 text-sm font-semibold text-slate-700">
-                  Aucun rappel à consulter
+                  Aucune notification à consulter
                 </p>
 
                 <p className="mx-auto mt-1 max-w-[250px] text-xs leading-5 text-slate-500">
-                  Les rappels liés à vos prochaines affectations apparaîtront ici.
+                  Vos affectations, les vols suspendus ou annulés et les rappels de départ apparaîtront ici.
                 </p>
               </div>
             ) : (

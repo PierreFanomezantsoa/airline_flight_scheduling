@@ -206,6 +206,55 @@ describe('Flights + Scheduling (integration)', () => {
     );
   });
 
+  it('notifies the assigned crew when a flight is cancelled through the general update', async () => {
+    const repository = makeRepository();
+    const { dataSource, manager } = makeDataSource(repository);
+    const stored = {
+      refFlight: 'flight-1',
+      flightNumber: 'AFK-412',
+      depAirportCode: 'TNR',
+      arrAirportCode: 'CDG',
+      departureTime: new Date('2026-12-01T08:00:00Z'),
+      arrivalTime: new Date('2026-12-01T18:00:00Z'),
+      refAircraft: null,
+      stopoverCodes: null,
+      stopoverMins: null,
+      flightStatus: FlightStatus.SCHEDULED,
+      hoursRecorded: false,
+    };
+    repository.findOne
+      .mockResolvedValueOnce({ ...stored })
+      .mockResolvedValueOnce({ ...stored, flightStatus: FlightStatus.CANCELLED });
+    manager.findOne.mockResolvedValue({ ...stored });
+    const crewService = {
+      notifyFlightStatusChange: jest.fn().mockResolvedValue({
+        recipients: 1,
+        notified: 1,
+        failed: 0,
+      }),
+    };
+    const service = new FlightsService(
+      repository as any,
+      { assertExists: jest.fn() } as any,
+      {} as any,
+      {
+        validateCandidate: jest
+          .fn()
+          .mockResolvedValue({ valid: true, conflicts: [] }),
+      } as any,
+      dataSource as any,
+      crewService as any,
+    );
+
+    await service.update('flight-1', { flightStatus: FlightStatus.CANCELLED });
+
+    expect(crewService.notifyFlightStatusChange).toHaveBeenCalledWith(
+      expect.objectContaining({ flightStatus: FlightStatus.CANCELLED }),
+      FlightStatus.CANCELLED,
+      expect.any(String),
+    );
+  });
+
   it('rejects cancelling a completed flight without notifying crew', async () => {
     const repository = makeRepository();
     const { dataSource, manager } = makeDataSource(repository);

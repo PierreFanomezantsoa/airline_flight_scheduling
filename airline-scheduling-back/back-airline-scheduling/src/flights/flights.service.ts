@@ -198,7 +198,27 @@ export class FlightsService {
       await this.creditFlightHoursIfEligible(manager, lockedFlight);
     });
 
-    return this.findOne(id);
+    const updatedFlight = await this.findOne(id);
+
+    /*
+     * Une annulation/suspension faite via la modification générale du vol
+     * doit notifier l'équipage comme PATCH /flights/:id/status.
+     */
+    const newStatus = dto.flightStatus;
+    if (
+      (newStatus === FlightStatus.CANCELLED ||
+        newStatus === FlightStatus.SUSPENDED) &&
+      this.normalizeStatus(flight.flightStatus) !==
+        this.normalizeStatus(newStatus)
+    ) {
+      await this.crewService.notifyFlightStatusChange(
+        updatedFlight,
+        newStatus,
+        'Statut modifié depuis le planning des vols.',
+      );
+    }
+
+    return updatedFlight;
   }
 
   async changeStatus(
